@@ -24,6 +24,7 @@ export default function AdminPage() {
   const [exampleLocal, setExampleLocal] = useState('');
   const [titleEn, setTitleEn] = useState('');
   const [definitionEn, setDefinitionEn] = useState('');
+  const [youtubeUrl, setYoutubeUrl] = useState('');
   const [imageUrl, setImageUrl] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -35,6 +36,7 @@ export default function AdminPage() {
   const [editExampleLocal, setEditExampleLocal] = useState('');
   const [editTitleEn, setEditTitleEn] = useState('');
   const [editDefinitionEn, setEditDefinitionEn] = useState('');
+  const [editYoutubeUrl, setEditYoutubeUrl] = useState('');
   const [editImageUrl, setEditImageUrl] = useState('');
   const [updating, setUpdating] = useState(false);
 
@@ -87,6 +89,7 @@ export default function AdminPage() {
     setEditExampleLocal(item.example_local || '');
     setEditTitleEn(item.title_en || '');
     setEditDefinitionEn(item.definition_en || '');
+    setEditYoutubeUrl(item.youtube_url || '');
     setEditImageUrl(item.image_url || '');
   }
 
@@ -104,10 +107,11 @@ export default function AdminPage() {
         title: editTitle.trim(),
         title_plain: normalizeVenda(editTitle),
         definition_local: editDefinitionLocal.trim(),
-        example_local: editExampleLocal.trim() || null,
+        example_local: editCategory === 'lyrics' ? null : editExampleLocal.trim() || null,
         title_en: editTitleEn.trim() || null,
         definition_en: editDefinitionEn.trim() || null,
-        image_url: editImageUrl.trim() || null,
+        youtube_url: editCategory === 'lyrics' ? editYoutubeUrl.trim() || null : null,
+        image_url: editCategory === 'lyrics' ? null : editImageUrl.trim() || null,
       })
       .eq('id', editingEntry.id);
 
@@ -160,10 +164,11 @@ export default function AdminPage() {
         title: title.trim(),
         title_plain: normalizeVenda(title),
         definition_local: definitionLocal.trim(),
-        example_local: exampleLocal.trim() || null,
+        example_local: category === 'lyrics' ? null : exampleLocal.trim() || null,
         title_en: titleEn.trim() || null,
         definition_en: definitionEn.trim() || null,
-        image_url: imageUrl.trim() || null,
+        youtube_url: category === 'lyrics' ? youtubeUrl.trim() || null : null,
+        image_url: category === 'lyrics' ? null : imageUrl.trim() || null,
         status: 'approved',
       },
     ]);
@@ -181,6 +186,7 @@ export default function AdminPage() {
     setExampleLocal('');
     setTitleEn('');
     setDefinitionEn('');
+    setYoutubeUrl('');
     setImageUrl('');
     setActionSuccess('Saved and published to Venda Encyclopedia!');
     setTab('approved');
@@ -323,7 +329,17 @@ export default function AdminPage() {
                       {item.contributor_name && <span>• Submitted by {item.contributor_name}</span>}
                     </div>
                     <h3 className="font-bold text-lg text-[#1C1917]">{item.title}</h3>
-                    <p className="text-sm text-[#44403C] mt-1">{item.definition_local}</p>
+                    <p className="text-sm text-[#44403C] mt-1 line-clamp-2">{item.definition_local}</p>
+                    {item.youtube_url && (
+                      <a
+                        href={item.youtube_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-xs text-[#1F4E3D] underline mt-1 inline-block mr-3"
+                      >
+                        Preview YouTube video
+                      </a>
+                    )}
                     {item.image_url && (
                       <a
                         href={item.image_url}
@@ -380,42 +396,63 @@ export default function AdminPage() {
               >
                 <option value="word">Word (Ipfi)</option>
                 <option value="proverb">Proverb / Idiom (Murero)</option>
+                <option value="lyrics">Song Lyrics (Nyimbo)</option>
                 <option value="animal">Animal (Tshipuka)</option>
                 <option value="plant">Plant / Tree (Muri)</option>
               </select>
             </div>
 
             <div>
-              <label className="block font-semibold mb-1">Tshivenda Title / Word / Name *</label>
+              <label className="block font-semibold mb-1">
+                {category === 'lyrics' ? 'Song Title & Artist (Tshivenda) *' : 'Tshivenda Title / Word / Name *'}
+              </label>
               <input
                 required
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
+                placeholder={category === 'lyrics' ? 'e.g. Ndi a ni funa — Artist Name' : ''}
                 className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5"
               />
             </div>
 
+            {category === 'lyrics' && (
+              <div>
+                <label className="block font-semibold mb-1">YouTube Video URL</label>
+                <input
+                  type="url"
+                  value={youtubeUrl}
+                  onChange={(e) => setYoutubeUrl(e.target.value)}
+                  placeholder="https://www.youtube.com/watch?v=..."
+                  className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5"
+                />
+              </div>
+            )}
+
             <div>
-              <label className="block font-semibold mb-1">Tshivenda Definition *</label>
+              <label className="block font-semibold mb-1">
+                {category === 'lyrics' ? 'Song Lyrics (Tshivenda) *' : 'Tshivenda Definition *'}
+              </label>
               <textarea
                 required
-                rows={3}
+                rows={category === 'lyrics' ? 6 : 3}
                 value={definitionLocal}
                 onChange={(e) => setDefinitionLocal(e.target.value)}
                 className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5"
               />
             </div>
 
-            <div>
-              <label className="block font-semibold mb-1">Tshivenda Example Sentence</label>
-              <input
-                type="text"
-                value={exampleLocal}
-                onChange={(e) => setExampleLocal(e.target.value)}
-                className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5"
-              />
-            </div>
+            {category !== 'lyrics' && (
+              <div>
+                <label className="block font-semibold mb-1">Tshivenda Example Sentence</label>
+                <input
+                  type="text"
+                  value={exampleLocal}
+                  onChange={(e) => setExampleLocal(e.target.value)}
+                  className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5"
+                />
+              </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
@@ -427,22 +464,26 @@ export default function AdminPage() {
                   className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5"
                 />
               </div>
-              <div>
-                <label className="block font-semibold mb-1">Unsplash Image URL (optional)</label>
-                <input
-                  type="url"
-                  value={imageUrl}
-                  onChange={(e) => setImageUrl(e.target.value)}
-                  placeholder="https://images.unsplash.com/..."
-                  className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5"
-                />
-              </div>
+              {category !== 'lyrics' && (
+                <div>
+                  <label className="block font-semibold mb-1">Unsplash Image URL (optional)</label>
+                  <input
+                    type="url"
+                    value={imageUrl}
+                    onChange={(e) => setImageUrl(e.target.value)}
+                    placeholder="https://images.unsplash.com/..."
+                    className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5"
+                  />
+                </div>
+              )}
             </div>
 
             <div>
-              <label className="block font-semibold mb-1">English Definition (optional)</label>
-              <input
-                type="text"
+              <label className="block font-semibold mb-1">
+                {category === 'lyrics' ? 'English Lyrics Translation (optional)' : 'English Definition (optional)'}
+              </label>
+              <textarea
+                rows={category === 'lyrics' ? 5 : 2}
                 value={definitionEn}
                 onChange={(e) => setDefinitionEn(e.target.value)}
                 className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5"
@@ -510,6 +551,7 @@ export default function AdminPage() {
               <button
                 type="button"
                 onClick={() => setEditingEntry(null)}
+                aria-label="Close"
                 className="p-1.5 rounded-full hover:bg-[#F3EFE6] text-[#57534E] cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -525,13 +567,16 @@ export default function AdminPage() {
               >
                 <option value="word">Word (Ipfi)</option>
                 <option value="proverb">Proverb / Idiom (Murero)</option>
+                <option value="lyrics">Song Lyrics (Nyimbo)</option>
                 <option value="animal">Animal (Tshipuka)</option>
                 <option value="plant">Plant / Tree (Muri)</option>
               </select>
             </div>
 
             <div>
-              <label className="block font-semibold mb-1">Tshivenda Title / Word / Name *</label>
+              <label className="block font-semibold mb-1">
+                {editCategory === 'lyrics' ? 'Song Title & Artist (Tshivenda) *' : 'Tshivenda Title / Word / Name *'}
+              </label>
               <input
                 required
                 type="text"
@@ -541,26 +586,43 @@ export default function AdminPage() {
               />
             </div>
 
+            {editCategory === 'lyrics' && (
+              <div>
+                <label className="block font-semibold mb-1">YouTube Video URL</label>
+                <input
+                  type="url"
+                  value={editYoutubeUrl}
+                  onChange={(e) => setEditYoutubeUrl(e.target.value)}
+                  placeholder="https://www.youtube.com/watch?v=..."
+                  className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5"
+                />
+              </div>
+            )}
+
             <div>
-              <label className="block font-semibold mb-1">Tshivenda Definition *</label>
+              <label className="block font-semibold mb-1">
+                {editCategory === 'lyrics' ? 'Song Lyrics (Tshivenda) *' : 'Tshivenda Definition *'}
+              </label>
               <textarea
                 required
-                rows={3}
+                rows={editCategory === 'lyrics' ? 6 : 3}
                 value={editDefinitionLocal}
                 onChange={(e) => setEditDefinitionLocal(e.target.value)}
                 className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5"
               />
             </div>
 
-            <div>
-              <label className="block font-semibold mb-1">Tshivenda Example Sentence</label>
-              <input
-                type="text"
-                value={editExampleLocal}
-                onChange={(e) => setEditExampleLocal(e.target.value)}
-                className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5"
-              />
-            </div>
+            {editCategory !== 'lyrics' && (
+              <div>
+                <label className="block font-semibold mb-1">Tshivenda Example Sentence</label>
+                <input
+                  type="text"
+                  value={editExampleLocal}
+                  onChange={(e) => setEditExampleLocal(e.target.value)}
+                  className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5"
+                />
+              </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
@@ -572,36 +634,33 @@ export default function AdminPage() {
                   className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5"
                 />
               </div>
-              <div>
-                <label className="block font-semibold mb-1">Image URL</label>
-                <input
-                  type="url"
-                  value={editImageUrl}
-                  onChange={(e) => setEditImageUrl(e.target.value)}
-                  placeholder="https://images.unsplash.com/..."
-                  className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5"
-                />
-              </div>
+              {editCategory !== 'lyrics' && (
+                <div>
+                  <label className="block font-semibold mb-1">Image URL</label>
+                  <input
+                    type="url"
+                    value={editImageUrl}
+                    onChange={(e) => setEditImageUrl(e.target.value)}
+                    placeholder="https://images.unsplash.com/..."
+                    className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5"
+                  />
+                </div>
+              )}
             </div>
 
             <div>
-              <label className="block font-semibold mb-1">English Definition</label>
-              <input
-                type="text"
+              <label className="block font-semibold mb-1">
+                {editCategory === 'lyrics' ? 'English Lyrics Translation' : 'English Definition'}
+              </label>
+              <textarea
+                rows={editCategory === 'lyrics' ? 5 : 2}
                 value={editDefinitionEn}
                 onChange={(e) => setEditDefinitionEn(e.target.value)}
                 className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5"
               />
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setEditingEntry(null)}
-                className="px-4 py-2 rounded-full border border-[#D6CEC0] text-xs font-semibold text-[#44403C] cursor-pointer"
-              >
-                Cancel
-              </button>
+            <div className="flex items-center justify-end pt-2">
               <button
                 type="submit"
                 disabled={updating}

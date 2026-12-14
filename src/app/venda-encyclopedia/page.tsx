@@ -10,12 +10,14 @@ import {
   X,
   BookOpen,
   Quote,
+  Music,
+  Play,
   Trees,
   Sparkles,
   CheckCircle2,
   Globe,
 } from 'lucide-react';
-import { supabase, Entry, Category, normalizeVenda } from '@/lib/supabase';
+import { supabase, Entry, Category, normalizeVenda, getYouTubeId } from '@/lib/supabase';
 import { Lang, uiText } from '@/lib/dictionary';
 
 export default function VendaEncyclopediaPage() {
@@ -39,6 +41,7 @@ export default function VendaEncyclopediaPage() {
   const [formExample, setFormExample] = useState('');
   const [formTitleEn, setFormTitleEn] = useState('');
   const [formDefEn, setFormDefEn] = useState('');
+  const [formYoutube, setFormYoutube] = useState('');
   const [formImage, setFormImage] = useState('');
   const [formContributor, setFormContributor] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -100,10 +103,11 @@ export default function VendaEncyclopediaPage() {
         title: formTitle.trim(),
         title_plain: normalizeVenda(formTitle),
         definition_local: formDef.trim(),
-        example_local: formExample.trim() || null,
+        example_local: formCategory === 'lyrics' ? null : formExample.trim() || null,
         title_en: formTitleEn.trim() || null,
         definition_en: formDefEn.trim() || null,
-        image_url: formImage.trim() || null,
+        youtube_url: formCategory === 'lyrics' ? formYoutube.trim() || null : null,
+        image_url: formCategory === 'lyrics' ? null : formImage.trim() || null,
         contributor_name: formContributor.trim() || null,
         status: 'pending',
       },
@@ -117,6 +121,7 @@ export default function VendaEncyclopediaPage() {
       setFormExample('');
       setFormTitleEn('');
       setFormDefEn('');
+      setFormYoutube('');
       setFormImage('');
       setFormContributor('');
     }
@@ -128,12 +133,16 @@ export default function VendaEncyclopediaPage() {
         return t.catWordShort;
       case 'proverb':
         return t.catProverbShort;
+      case 'lyrics':
+        return t.catLyricsShort;
       case 'animal':
         return t.catAnimalShort;
       case 'plant':
         return t.catPlantShort;
     }
   }
+
+  const selectedYouTubeId = selectedEntry ? getYouTubeId(selectedEntry.youtube_url) : null;
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -186,13 +195,13 @@ export default function VendaEncyclopediaPage() {
               <span>{t.navPremium}</span>
             </button>
 
-            {/* ENG <-> Chinese Symbol Toggle */}
+            {/* ENG <-> VEN Toggle */}
             <button
               onClick={() => setLang((prev) => (prev === 'ven' ? 'en' : 'ven'))}
               title={lang === 'ven' ? 'Switch site interface to English' : 'Humisani kha Tshivenḓa'}
               className="inline-flex items-center justify-center min-w-[3.25rem] h-9 px-3 rounded-full bg-[#1F4E3D] text-white text-xs sm:text-sm font-bold tracking-wide hover:bg-[#163A2D] transition shadow-sm cursor-pointer"
             >
-              {lang === 'ven' ? 'ENG' : '文'}
+              {lang === 'ven' ? 'ENG' : 'VEN'}
             </button>
           </nav>
         </div>
@@ -265,7 +274,7 @@ export default function VendaEncyclopediaPage() {
           </Link>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
           <button
             onClick={() => scrollToExplore('word')}
             className="text-left rounded-2xl bg-white border border-[#E6DFD3] p-4 hover:border-[#1F4E3D] hover:shadow-sm transition cursor-pointer"
@@ -286,6 +295,17 @@ export default function VendaEncyclopediaPage() {
             </div>
             <div className="font-bold text-sm text-[#1C1917]">{t.catProverb}</div>
             <div className="text-xs text-[#78716C] mt-0.5">Mirero</div>
+          </button>
+
+          <button
+            onClick={() => scrollToExplore('lyrics')}
+            className="text-left rounded-2xl bg-white border border-[#E6DFD3] p-4 hover:border-[#1F4E3D] hover:shadow-sm transition cursor-pointer"
+          >
+            <div className="w-10 h-10 rounded-xl bg-[#F3EFE6] text-[#1F4E3D] flex items-center justify-center mb-3">
+              <Music className="w-5 h-5" />
+            </div>
+            <div className="font-bold text-sm text-[#1C1917]">{t.catLyrics}</div>
+            <div className="text-xs text-[#78716C] mt-0.5">Nyimbo</div>
           </button>
 
           <button
@@ -312,7 +332,7 @@ export default function VendaEncyclopediaPage() {
 
           <button
             onClick={() => setShowPremium(true)}
-            className="col-span-2 sm:col-span-1 text-left rounded-2xl bg-amber-50/80 border border-amber-200 p-4 hover:border-amber-400 transition cursor-pointer"
+            className="text-left rounded-2xl bg-amber-50/80 border border-amber-200 p-4 hover:border-amber-400 transition cursor-pointer"
           >
             <div className="flex items-center justify-between mb-3">
               <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center">
@@ -355,7 +375,7 @@ export default function VendaEncyclopediaPage() {
 
           {/* Filter Pills */}
           <div className="flex flex-wrap items-center gap-1.5">
-            {(['all', 'word', 'proverb', 'animal', 'plant'] as const).map((cat) => {
+            {(['all', 'word', 'proverb', 'lyrics', 'animal', 'plant'] as const).map((cat) => {
               const label =
                 cat === 'all'
                   ? t.catAll
@@ -363,6 +383,8 @@ export default function VendaEncyclopediaPage() {
                   ? t.catWordShort
                   : cat === 'proverb'
                   ? t.catProverbShort
+                  : cat === 'lyrics'
+                  ? t.catLyricsShort
                   : cat === 'animal'
                   ? t.catAnimalShort
                   : t.catPlantShort;
@@ -407,60 +429,73 @@ export default function VendaEncyclopediaPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {filteredEntries.map((item) => (
-              <article
-                key={item.id}
-                onClick={() => setSelectedEntry(item)}
-                className="group rounded-2xl bg-white border border-[#E6DFD3] overflow-hidden hover:border-[#1F4E3D] hover:shadow-md transition flex flex-col justify-between cursor-pointer"
-              >
-                <div>
-                  {item.image_url && (
-                    <div className="h-44 w-full bg-[#EFECE4] overflow-hidden">
-                      <img
-                        src={item.image_url}
-                        alt={item.title}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                      />
-                    </div>
-                  )}
-                  <div className="p-5">
-                    <div className="flex items-center justify-between gap-2 mb-2">
-                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#F3EFE6] text-[#1F4E3D]">
-                        {categoryBadge(item.category)}
-                      </span>
-                      {lang === 'en' && item.title_en && (
-                        <span className="text-xs font-medium text-[#78716C]">{item.title_en}</span>
+            {filteredEntries.map((item) => {
+              const ytId = item.category === 'lyrics' ? getYouTubeId(item.youtube_url) : null;
+              const thumbUrl =
+                item.image_url || (ytId ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg` : null);
+
+              return (
+                <article
+                  key={item.id}
+                  onClick={() => setSelectedEntry(item)}
+                  className="group rounded-2xl bg-white border border-[#E6DFD3] overflow-hidden hover:border-[#1F4E3D] hover:shadow-md transition flex flex-col justify-between cursor-pointer"
+                >
+                  <div>
+                    {thumbUrl && (
+                      <div className="relative h-44 w-full bg-[#EFECE4] overflow-hidden">
+                        <img
+                          src={thumbUrl}
+                          alt={item.title}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+                        {ytId && (
+                          <div className="absolute inset-0 bg-black/25 flex items-center justify-center">
+                            <div className="w-11 h-11 rounded-full bg-[#1F4E3D]/95 text-white flex items-center justify-center shadow-md">
+                              <Play className="w-5 h-5 fill-current ml-0.5" />
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    <div className="p-5">
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#F3EFE6] text-[#1F4E3D]">
+                          {categoryBadge(item.category)}
+                        </span>
+                        {lang === 'en' && item.title_en && (
+                          <span className="text-xs font-medium text-[#78716C]">{item.title_en}</span>
+                        )}
+                      </div>
+
+                      <h3 className="text-lg font-bold text-[#1C1917] group-hover:text-[#1F4E3D] transition">
+                        {item.title}
+                      </h3>
+
+                      <p className="mt-2 text-sm text-[#44403C] leading-relaxed line-clamp-3 whitespace-pre-line">
+                        {item.definition_local}
+                      </p>
+
+                      {lang === 'en' && (
+                        <p className="mt-2 pt-2 border-t border-[#F3EFE6] text-xs text-[#6B645B] italic line-clamp-2">
+                          {item.definition_en || t.noEnglishYet}
+                        </p>
                       )}
                     </div>
-
-                    <h3 className="text-lg font-bold text-[#1C1917] group-hover:text-[#1F4E3D] transition">
-                      {item.title}
-                    </h3>
-
-                    <p className="mt-2 text-sm text-[#44403C] leading-relaxed line-clamp-3">
-                      {item.definition_local}
-                    </p>
-
-                    {lang === 'en' && (
-                      <p className="mt-2 pt-2 border-t border-[#F3EFE6] text-xs text-[#6B645B] italic">
-                        {item.definition_en || t.noEnglishYet}
-                      </p>
-                    )}
                   </div>
-                </div>
 
-                <div className="px-5 py-3 bg-[#FAF8F3] border-t border-[#F0EAE0] flex items-center justify-between">
-                  <span className="text-[11px] text-[#78716C]">
-                    {item.contributor_name ? `By ${item.contributor_name}` : 'Venda Encyclopedia'}
-                  </span>
-                </div>
-              </article>
-            ))}
+                  <div className="px-5 py-3 bg-[#FAF8F3] border-t border-[#F0EAE0] flex items-center justify-between">
+                    <span className="text-[11px] text-[#78716C]">
+                      {item.contributor_name ? `By ${item.contributor_name}` : 'Venda Encyclopedia'}
+                    </span>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         )}
       </main>
 
-      {/* Entry Detail Modal */}
+      {/* Entry Detail Modal (Single X Close Button) */}
       {selectedEntry && (
         <div
           onClick={() => setSelectedEntry(null)}
@@ -468,61 +503,97 @@ export default function VendaEncyclopediaPage() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-xl border border-[#E6DFD3]"
+            className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-xl border border-[#E6DFD3]"
           >
-            {selectedEntry.image_url && (
+            {/* Header bar with single X close button */}
+            <div className="sticky top-0 z-10 bg-white/95 backdrop-blur px-6 py-4 border-b border-[#F0EAE0] flex items-center justify-between gap-2">
+              <span className="px-3 py-1 rounded-full text-xs font-semibold bg-[#F3EFE6] text-[#1F4E3D]">
+                {categoryBadge(selectedEntry.category)}
+              </span>
+              <button
+                onClick={() => setSelectedEntry(null)}
+                aria-label="Close"
+                className="p-1.5 rounded-full hover:bg-[#F3EFE6] text-[#57534E] cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* YouTube Video Player for Song Lyrics */}
+            {selectedEntry.category === 'lyrics' && selectedYouTubeId && (
+              <div className="aspect-video w-full bg-black">
+                <iframe
+                  src={`https://www.youtube.com/embed/${selectedYouTubeId}`}
+                  title={selectedEntry.title}
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                  className="w-full h-full border-0"
+                />
+              </div>
+            )}
+
+            {/* Image for Non-Song Entries */}
+            {selectedEntry.category !== 'lyrics' && selectedEntry.image_url && (
               <img
                 src={selectedEntry.image_url}
                 alt={selectedEntry.title}
                 className="w-full h-56 object-cover"
               />
             )}
-            <div className="p-6">
-              <div className="flex items-center justify-between gap-2">
-                <span className="px-3 py-1 rounded-full text-xs font-semibold bg-[#F3EFE6] text-[#1F4E3D]">
-                  {categoryBadge(selectedEntry.category)}
-                </span>
-                <button
-                  onClick={() => setSelectedEntry(null)}
-                  className="p-1.5 rounded-full hover:bg-[#F3EFE6] text-[#57534E] cursor-pointer"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
 
-              <h3 className="mt-3 text-2xl font-bold text-[#1C1917]">{selectedEntry.title}</h3>
+            <div className="p-6">
+              <h3 className="text-2xl font-bold text-[#1C1917]">{selectedEntry.title}</h3>
               {selectedEntry.title_en && (
                 <p className="text-sm font-medium text-[#78716C] mt-0.5">{selectedEntry.title_en}</p>
               )}
 
-              <p className="mt-4 text-base text-[#292524] leading-relaxed">
-                {selectedEntry.definition_local}
-              </p>
-
-              {selectedEntry.example_local && (
-                <div className="mt-4 p-3.5 rounded-xl bg-[#F8F5EE] border border-[#E6DFD3] text-sm">
-                  <span className="font-bold text-[#1F4E3D] mr-1.5">{t.exampleLabel}</span>
-                  <span className="italic text-[#44403C]">{selectedEntry.example_local}</span>
-                </div>
-              )}
-
-              {selectedEntry.definition_en && (
-                <div className="mt-4 pt-4 border-t border-[#E6DFD3]">
-                  <div className="text-xs font-bold uppercase tracking-wider text-[#78716C] mb-1">
-                    English
+              {selectedEntry.category === 'lyrics' ? (
+                <>
+                  {/* Lyrics Section */}
+                  <div className="mt-5">
+                    <div className="text-xs font-bold uppercase tracking-wider text-[#1F4E3D] mb-2">
+                      {t.lyricsHeading}
+                    </div>
+                    <p className="text-base text-[#292524] leading-relaxed whitespace-pre-line">
+                      {selectedEntry.definition_local}
+                    </p>
                   </div>
-                  <p className="text-sm text-[#57534E] leading-relaxed">{selectedEntry.definition_en}</p>
-                </div>
-              )}
 
-              <div className="mt-6 flex items-center justify-end">
-                <button
-                  onClick={() => setSelectedEntry(null)}
-                  className="px-5 py-2 rounded-full border border-[#D6CEC0] text-xs sm:text-sm font-medium text-[#44403C] hover:border-[#1F4E3D] cursor-pointer"
-                >
-                  {t.premiumClose}
-                </button>
-              </div>
+                  {/* Translation at the Bottom */}
+                  <div className="mt-6 pt-5 border-t border-[#E6DFD3]">
+                    <div className="text-xs font-bold uppercase tracking-wider text-[#78716C] mb-2">
+                      {t.translationHeading}
+                    </div>
+                    <p className="text-sm sm:text-base text-[#57534E] leading-relaxed whitespace-pre-line">
+                      {selectedEntry.definition_en || t.noEnglishYet}
+                    </p>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="mt-4 text-base text-[#292524] leading-relaxed whitespace-pre-line">
+                    {selectedEntry.definition_local}
+                  </p>
+
+                  {selectedEntry.example_local && (
+                    <div className="mt-4 p-3.5 rounded-xl bg-[#F8F5EE] border border-[#E6DFD3] text-sm">
+                      <span className="font-bold text-[#1F4E3D] mr-1.5">{t.exampleLabel}</span>
+                      <span className="italic text-[#44403C]">{selectedEntry.example_local}</span>
+                    </div>
+                  )}
+
+                  {selectedEntry.definition_en && (
+                    <div className="mt-5 pt-4 border-t border-[#E6DFD3]">
+                      <div className="text-xs font-bold uppercase tracking-wider text-[#78716C] mb-1">
+                        English
+                      </div>
+                      <p className="text-sm text-[#57534E] leading-relaxed whitespace-pre-line">
+                        {selectedEntry.definition_en}
+                      </p>
+                    </div>
+                  )}
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -542,6 +613,7 @@ export default function VendaEncyclopediaPage() {
               <h3 className="text-xl font-bold text-[#1C1917]">{t.contributeTitle}</h3>
               <button
                 onClick={() => setShowContribute(false)}
+                aria-label="Close"
                 className="p-1.5 rounded-full hover:bg-[#F3EFE6] text-[#57534E] cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -553,12 +625,6 @@ export default function VendaEncyclopediaPage() {
               <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-5 text-center">
                 <CheckCircle2 className="w-10 h-10 text-[#1F4E3D] mx-auto mb-2" />
                 <p className="text-sm font-medium text-[#1C1917]">{t.submitSuccess}</p>
-                <button
-                  onClick={() => setShowContribute(false)}
-                  className="mt-4 px-5 py-2 rounded-full bg-[#1F4E3D] text-white text-xs font-semibold cursor-pointer"
-                >
-                  {t.premiumClose}
-                </button>
               </div>
             ) : (
               <form onSubmit={handleContributeSubmit} className="space-y-3.5 text-sm">
@@ -571,43 +637,63 @@ export default function VendaEncyclopediaPage() {
                   >
                     <option value="word">{t.catWordShort}</option>
                     <option value="proverb">{t.catProverbShort}</option>
+                    <option value="lyrics">{t.catLyricsShort}</option>
                     <option value="animal">{t.catAnimalShort}</option>
                     <option value="plant">{t.catPlantShort}</option>
                   </select>
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-[#1C1917] mb-1">{t.fieldTitle} *</label>
+                  <label className="block font-semibold text-[#1C1917] mb-1">
+                    {formCategory === 'lyrics' ? t.fieldSongTitle : t.fieldTitle} *
+                  </label>
                   <input
                     required
                     type="text"
                     value={formTitle}
                     onChange={(e) => setFormTitle(e.target.value)}
-                    placeholder="e.g. Ndou / Mukwa"
+                    placeholder={formCategory === 'lyrics' ? 'e.g. Ndi a ni funa — Makhadzi' : 'e.g. Ndou / Mukwa'}
                     className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5 focus:outline-none focus:border-[#1F4E3D]"
                   />
                 </div>
 
+                {formCategory === 'lyrics' && (
+                  <div>
+                    <label className="block font-semibold text-[#1C1917] mb-1">{t.fieldYoutube}</label>
+                    <input
+                      type="url"
+                      value={formYoutube}
+                      onChange={(e) => setFormYoutube(e.target.value)}
+                      placeholder="https://www.youtube.com/watch?v=..."
+                      className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5 focus:outline-none focus:border-[#1F4E3D]"
+                    />
+                  </div>
+                )}
+
                 <div>
-                  <label className="block font-semibold text-[#1C1917] mb-1">{t.fieldDef} *</label>
+                  <label className="block font-semibold text-[#1C1917] mb-1">
+                    {formCategory === 'lyrics' ? t.fieldLyrics : t.fieldDef} *
+                  </label>
                   <textarea
                     required
-                    rows={3}
+                    rows={formCategory === 'lyrics' ? 5 : 3}
                     value={formDef}
                     onChange={(e) => setFormDef(e.target.value)}
                     className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5 focus:outline-none focus:border-[#1F4E3D]"
                   />
                 </div>
 
-                <div>
-                  <label className="block font-semibold text-[#1C1917] mb-1">{t.fieldExample}</label>
-                  <input
-                    type="text"
-                    value={formExample}
-                    onChange={(e) => setFormExample(e.target.value)}
-                    className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5 focus:outline-none focus:border-[#1F4E3D]"
-                  />
-                </div>
+                {formCategory !== 'lyrics' && (
+                  <div>
+                    <label className="block font-semibold text-[#1C1917] mb-1">{t.fieldExample}</label>
+                    <input
+                      type="text"
+                      value={formExample}
+                      onChange={(e) => setFormExample(e.target.value)}
+                      className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5 focus:outline-none focus:border-[#1F4E3D]"
+                    />
+                  </div>
+                )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
@@ -631,25 +717,29 @@ export default function VendaEncyclopediaPage() {
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-[#1C1917] mb-1">{t.fieldDefEn}</label>
-                  <input
-                    type="text"
+                  <label className="block font-semibold text-[#1C1917] mb-1">
+                    {formCategory === 'lyrics' ? t.fieldLyricsEn : t.fieldDefEn}
+                  </label>
+                  <textarea
+                    rows={formCategory === 'lyrics' ? 4 : 2}
                     value={formDefEn}
                     onChange={(e) => setFormDefEn(e.target.value)}
                     className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5 focus:outline-none focus:border-[#1F4E3D]"
                   />
                 </div>
 
-                <div>
-                  <label className="block font-semibold text-[#1C1917] mb-1">{t.fieldImage}</label>
-                  <input
-                    type="url"
-                    value={formImage}
-                    onChange={(e) => setFormImage(e.target.value)}
-                    placeholder="https://images.unsplash.com/..."
-                    className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5 focus:outline-none focus:border-[#1F4E3D]"
-                  />
-                </div>
+                {formCategory !== 'lyrics' && (
+                  <div>
+                    <label className="block font-semibold text-[#1C1917] mb-1">{t.fieldImage}</label>
+                    <input
+                      type="url"
+                      value={formImage}
+                      onChange={(e) => setFormImage(e.target.value)}
+                      placeholder="https://images.unsplash.com/..."
+                      className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5 focus:outline-none focus:border-[#1F4E3D]"
+                    />
+                  </div>
+                )}
 
                 <button
                   type="submit"
@@ -664,7 +754,7 @@ export default function VendaEncyclopediaPage() {
         </div>
       )}
 
-      {/* Premium Preview Modal */}
+      {/* Premium Preview Modal (Single X Close Button) */}
       {showPremium && (
         <div
           onClick={() => setShowPremium(false)}
@@ -672,19 +762,20 @@ export default function VendaEncyclopediaPage() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-amber-200 text-center"
+            className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-amber-200 text-center relative"
           >
+            <button
+              onClick={() => setShowPremium(false)}
+              aria-label="Close"
+              className="absolute top-4 right-4 p-1.5 rounded-full hover:bg-[#F3EFE6] text-[#57534E] cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
             <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center mx-auto mb-3">
               <Crown className="w-6 h-6" />
             </div>
             <h3 className="text-xl font-bold text-[#1C1917]">{t.premiumTitle}</h3>
             <p className="mt-2 text-sm text-[#57534E] leading-relaxed">{t.premiumDesc}</p>
-            <button
-              onClick={() => setShowPremium(false)}
-              className="mt-5 px-6 py-2.5 rounded-full bg-[#1F4E3D] text-white text-sm font-semibold cursor-pointer"
-            >
-              {t.premiumClose}
-            </button>
           </div>
         </div>
       )}

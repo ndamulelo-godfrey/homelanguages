@@ -17,7 +17,7 @@ const supabaseKey =
 
 export const supabase = createClient(supabaseUrl, supabaseKey);
 
-export type Category = 'word' | 'proverb' | 'animal' | 'plant';
+export type Category = 'word' | 'proverb' | 'lyrics' | 'animal' | 'plant';
 
 export interface Entry {
   id: string;
@@ -30,9 +30,18 @@ export interface Entry {
   title_en: string | null;
   definition_en: string | null;
   image_url: string | null;
+  youtube_url: string | null;
   contributor_name: string | null;
   status: 'pending' | 'approved' | 'rejected';
   created_at: string;
+}
+
+export function getYouTubeId(url: string | null): string | null {
+  if (!url) return null;
+  const match = url.match(
+    /(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|v\/|shorts\/))([a-zA-Z0-9_-]{11})/
+  );
+  return match ? match[1] : null;
 }
 
 export function normalizeVenda(text: string): string {
