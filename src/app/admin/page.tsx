@@ -1,0 +1,381 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { Check, Trash2, LogOut, ShieldCheck, Plus, ArrowLeft } from 'lucide-react';
+import { supabase, Entry, Category, normalizeVenda } from '@/lib/supabase';
+
+export default function AdminPage() {
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [authError, setAuthError] = useState('');
+  const [loading, setLoading] = useState(true);
+
+  const [entries, setEntries] = useState<Entry[]>([]);
+  const [tab, setTab] = useState<'pending' | 'add' | 'approved'>('pending');
+
+  // Direct add form
+  const [category, setCategory] = useState<Category>('word');
+  const [title, setTitle] = useState('');
+  const [definitionLocal, setDefinitionLocal] = useState('');
+  const [exampleLocal, setExampleLocal] = useState('');
+  const [titleEn, setTitleEn] = useState('');
+  const [definitionEn, setDefinitionEn] = useState('');
+  const [imageUrl, setImageUrl] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  async function fetchAllEntries() {
+    const { data } = await supabase
+      .from('entries')
+      .select('*')
+      .order('created_at', { ascending: false });
+    if (data) setEntries(data as Entry[]);
+  }
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      const currentUser = data.session?.user?.email || null;
+      setUserEmail(currentUser);
+      setLoading(false);
+      if (currentUser) fetchAllEntries();
+    });
+  }, []);
+
+  async function handleLogin(e: React.FormEvent) {
+    e.preventDefault();
+    setAuthError('');
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) {
+      setAuthError(error.message);
+    } else if (data.user) {
+      setUserEmail(data.user.email || null);
+      fetchAllEntries();
+    }
+  }
+
+  async function handleLogout() {
+    await supabase.auth.signOut();
+    setUserEmail(null);
+    setEntries([]);
+  }
+
+  async function approveEntry(id: string) {
+    await supabase.from('entries').update({ status: 'approved' }).eq('id', id);
+    fetchAllEntries();
+  }
+
+  async function deleteEntry(id: string) {
+    await supabase.from('entries').delete().eq('id', id);
+    fetchAllEntries();
+  }
+
+  async function handleDirectAdd(e: React.FormEvent) {
+    e.preventDefault();
+    if (!title.trim() || !definitionLocal.trim()) return;
+    setSaving(true);
+    await supabase.from('entries').insert([
+      {
+        encyclopedia: 'venda-encyclopedia',
+        category,
+        title: title.trim(),
+        title_plain: normalizeVenda(title),
+        definition_local: definitionLocal.trim(),
+        example_local: exampleLocal.trim() || null,
+        title_en: titleEn.trim() || null,
+        definition_en: definitionEn.trim() || null,
+        image_url: imageUrl.trim() || null,
+        status: 'approved',
+      },
+    ]);
+    setSaving(false);
+    setTitle('');
+    setDefinitionLocal('');
+    setExampleLocal('');
+    setTitleEn('');
+    setDefinitionEn('');
+    setImageUrl('');
+    setTab('approved');
+    fetchAllEntries();
+  }
+
+  if (loading) {
+    return <div className="min-h-screen flex items-center justify-center text-sm">Loading...</div>;
+  }
+
+  if (!userEmail) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-4">
+        <form
+          onSubmit={handleLogin}
+          className="bg-white rounded-2xl border border-[#E6DFD3] p-6 sm:p-8 max-w-sm w-full shadow-sm space-y-4"
+        >
+          <div className="flex items-center gap-2 text-[#1F4E3D] font-bold text-lg">
+            <ShieldCheck className="w-6 h-6" />
+            <span>HomeLanguages Admin</span>
+          </div>
+          <p className="text-xs text-[#6B645B]">Sign in with your Supabase Admin email and password.</p>
+
+          {authError && (
+            <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700">
+              {authError}
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-semibold mb-1">Email</label>
+            <input
+              required
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold mb-1">Password</label>
+            <input
+              required
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2 text-sm"
+            />
+          </div>
+
+          <button
+            type="submit"
+            className="w-full py-2.5 rounded-full bg-[#1F4E3D] text-white text-sm font-semibold hover:bg-[#163A2D] transition cursor-pointer"
+          >
+            Sign In
+          </button>
+        </form>
+      </div>
+    );
+  }
+
+  const pendingList = entries.filter((e) => e.status === 'pending');
+  const approvedList = entries.filter((e) => e.status === 'approved');
+
+  return (
+    <div className="min-h-screen">
+      <header className="bg-white border-b border-[#E6DFD3] px-4 sm:px-6 h-16 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <Link href="/venda-encyclopedia" className="text-[#57534E] hover:text-[#1C1917]">
+            <ArrowLeft className="w-5 h-5" />
+          </Link>
+          <span className="font-bold text-base">Admin Dashboard</span>
+        </div>
+        <button
+          onClick={handleLogout}
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#57534E] hover:text-red-600 cursor-pointer"
+        >
+          <LogOut className="w-4 h-4" />
+          <span>Sign Out</span>
+        </button>
+      </header>
+
+      <main className="max-w-4xl mx-auto px-4 sm:px-6 py-8">
+        <div className="flex flex-wrap gap-2 mb-6">
+          <button
+            onClick={() => setTab('pending')}
+            className={`px-4 py-2 rounded-full text-xs sm:text-sm font-semibold cursor-pointer ${
+              tab === 'pending' ? 'bg-[#1F4E3D] text-white' : 'bg-white border border-[#E6DFD3]'
+            }`}
+          >
+            Pending Review ({pendingList.length})
+          </button>
+          <button
+            onClick={() => setTab('add')}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs sm:text-sm font-semibold cursor-pointer ${
+              tab === 'add' ? 'bg-[#1F4E3D] text-white' : 'bg-white border border-[#E6DFD3]'
+            }`}
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add New Entry</span>
+          </button>
+          <button
+            onClick={() => setTab('approved')}
+            className={`px-4 py-2 rounded-full text-xs sm:text-sm font-semibold cursor-pointer ${
+              tab === 'approved' ? 'bg-[#1F4E3D] text-white' : 'bg-white border border-[#E6DFD3]'
+            }`}
+          >
+            Published ({approvedList.length})
+          </button>
+        </div>
+
+        {tab === 'pending' && (
+          <div className="space-y-4">
+            {pendingList.length === 0 ? (
+              <div className="rounded-2xl bg-white border border-[#E6DFD3] p-8 text-center text-sm text-[#78716C]">
+                No pending contributions to review right now.
+              </div>
+            ) : (
+              pendingList.map((item) => (
+                <div
+                  key={item.id}
+                  className="rounded-2xl bg-white border border-[#E6DFD3] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                >
+                  <div>
+                    <div className="flex items-center gap-2 text-xs text-[#6B645B] mb-1">
+                      <span className="uppercase font-bold text-[#1F4E3D]">{item.category}</span>
+                      {item.contributor_name && <span>• Submitted by {item.contributor_name}</span>}
+                    </div>
+                    <h3 className="font-bold text-lg text-[#1C1917]">{item.title}</h3>
+                    <p className="text-sm text-[#44403C] mt-1">{item.definition_local}</p>
+                    {item.image_url && (
+                      <a
+                        href={item.image_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-xs text-[#1F4E3D] underline mt-1 inline-block"
+                      >
+                        Preview attached image
+                      </a>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      onClick={() => approveEntry(item.id)}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1F4E3D] text-white text-xs font-semibold hover:bg-[#163A2D] cursor-pointer"
+                    >
+                      <Check className="w-4 h-4" />
+                      <span>Approve</span>
+                    </button>
+                    <button
+                      onClick={() => deleteEntry(item.id)}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-red-50 text-red-700 border border-red-200 text-xs font-semibold hover:bg-red-100 cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                      <span>Reject</span>
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+
+        {tab === 'add' && (
+          <form
+            onSubmit={handleDirectAdd}
+            className="rounded-2xl bg-white border border-[#E6DFD3] p-6 space-y-4 text-sm"
+          >
+            <h2 className="text-lg font-bold">Publish Directly to Venda Encyclopedia</h2>
+
+            <div>
+              <label className="block font-semibold mb-1">Category</label>
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value as Category)}
+                className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5 bg-white"
+              >
+                <option value="word">Word (Ipfi)</option>
+                <option value="proverb">Proverb / Idiom (Murero)</option>
+                <option value="animal">Animal (Tshipuka)</option>
+                <option value="plant">Plant / Tree (Muri)</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block font-semibold mb-1">Tshivenda Title / Word / Name *</label>
+              <input
+                required
+                type="text"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5"
+              />
+            </div>
+
+            <div>
+              <label className="block font-semibold mb-1">Tshivenda Definition *</label>
+              <textarea
+                required
+                rows={3}
+                value={definitionLocal}
+                onChange={(e) => setDefinitionLocal(e.target.value)}
+                className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5"
+              />
+            </div>
+
+            <div>
+              <label className="block font-semibold mb-1">Tshivenda Example Sentence</label>
+              <input
+                type="text"
+                value={exampleLocal}
+                onChange={(e) => setExampleLocal(e.target.value)}
+                className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-semibold mb-1">English Title (optional)</label>
+                <input
+                  type="text"
+                  value={titleEn}
+                  onChange={(e) => setTitleEn(e.target.value)}
+                  className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Unsplash Image URL (optional)</label>
+                <input
+                  type="url"
+                  value={imageUrl}
+                  onChange={(e) => setImageUrl(e.target.value)}
+                  placeholder="https://images.unsplash.com/..."
+                  className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block font-semibold mb-1">English Definition (optional)</label>
+              <input
+                type="text"
+                value={definitionEn}
+                onChange={(e) => setDefinitionEn(e.target.value)}
+                className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={saving}
+              className="px-6 py-2.5 rounded-full bg-[#1F4E3D] text-white font-semibold hover:bg-[#163A2D] cursor-pointer"
+            >
+              {saving ? 'Publishing...' : 'Publish Now'}
+            </button>
+          </form>
+        )}
+
+        {tab === 'approved' && (
+          <div className="space-y-3">
+            {approvedList.map((item) => (
+              <div
+                key={item.id}
+                className="rounded-2xl bg-white border border-[#E6DFD3] p-4 flex items-center justify-between gap-4"
+              >
+                <div>
+                  <span className="text-[11px] uppercase font-bold text-[#1F4E3D]">{item.category}</span>
+                  <h3 className="font-bold text-base">{item.title}</h3>
+                  <p className="text-xs text-[#57534E] line-clamp-1">{item.definition_local}</p>
+                </div>
+                <button
+                  onClick={() => deleteEntry(item.id)}
+                  className="p-2 rounded-full text-red-600 hover:bg-red-50 cursor-pointer"
+                  title="Delete entry"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
