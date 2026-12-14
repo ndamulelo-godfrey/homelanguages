@@ -11,6 +11,7 @@ export default function AdminPage() {
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState('');
   const [actionError, setActionError] = useState('');
+  const [actionSuccess, setActionSuccess] = useState('');
   const [loading, setLoading] = useState(true);
 
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -31,7 +32,7 @@ export default function AdminPage() {
       .select('*')
       .order('created_at', { ascending: false });
     if (error) {
-      setActionError(error.message);
+      setActionError(`Load failed: ${error.message}`);
     } else if (data) {
       setEntries(data as Entry[]);
     }
@@ -66,19 +67,22 @@ export default function AdminPage() {
 
   async function approveEntry(id: string) {
     setActionError('');
+    setActionSuccess('');
     const { error } = await supabase.from('entries').update({ status: 'approved' }).eq('id', id);
     if (error) {
-      setActionError(error.message);
+      setActionError(`Approve failed: ${error.message}`);
       return;
     }
+    setActionSuccess('Entry approved and published.');
     fetchAllEntries();
   }
 
   async function deleteEntry(id: string) {
     setActionError('');
+    setActionSuccess('');
     const { error } = await supabase.from('entries').delete().eq('id', id);
     if (error) {
-      setActionError(error.message);
+      setActionError(`Delete failed: ${error.message}`);
       return;
     }
     fetchAllEntries();
@@ -89,6 +93,7 @@ export default function AdminPage() {
     if (!title.trim() || !definitionLocal.trim()) return;
     setSaving(true);
     setActionError('');
+    setActionSuccess('');
 
     const { error } = await supabase.from('entries').insert([
       {
@@ -108,7 +113,8 @@ export default function AdminPage() {
     setSaving(false);
 
     if (error) {
-      setActionError(`Save failed: ${error.message}`);
+      const extra = [error.details, error.hint].filter(Boolean).join(' — ');
+      setActionError(`Save failed: ${error.message}${extra ? ` (${extra})` : ''}`);
       return;
     }
 
@@ -118,6 +124,7 @@ export default function AdminPage() {
     setTitleEn('');
     setDefinitionEn('');
     setImageUrl('');
+    setActionSuccess('Saved and published to Venda Encyclopedia!');
     setTab('approved');
     fetchAllEntries();
   }
@@ -200,8 +207,14 @@ export default function AdminPage() {
       </header>
 
       <main className="max-w-4xl mx-auto px-4 sm:px-6 py-8">
+        {actionSuccess && (
+          <div className="mb-5 p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-900 font-medium">
+            {actionSuccess}
+          </div>
+        )}
+
         {actionError && (
-          <div className="mb-5 p-4 rounded-2xl bg-red-50 border border-red-200 text-sm text-red-800">
+          <div className="mb-5 p-4 rounded-2xl bg-red-50 border border-red-200 text-sm text-red-800 font-medium">
             {actionError}
           </div>
         )}
@@ -370,6 +383,12 @@ export default function AdminPage() {
                 className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5"
               />
             </div>
+
+            {actionError && (
+              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800 font-medium">
+                {actionError}
+              </div>
+            )}
 
             <button
               type="submit"
