@@ -121,7 +121,7 @@ export default function UmbrellaHome() {
 
       <footer className="border-t border-[#E6DFD3] py-6 px-4 sm:px-6 text-xs text-[#78716C]">
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
-          <p>© {new Date().getFullYear()} HomeLanguages. Preserving South African heritage.</p>
+          <p>© 2026 HomeLanguages. Preserving South African heritage.</p>
           <Link href="/admin" className="inline-flex items-center gap-1 hover:text-[#1C1917] transition">
             <ShieldCheck className="w-3.5 h-3.5" />
             <span>Admin</span>
