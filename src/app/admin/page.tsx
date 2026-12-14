@@ -10,12 +10,12 @@ export default function AdminPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState('');
+  const [actionError, setActionError] = useState('');
   const [loading, setLoading] = useState(true);
 
   const [entries, setEntries] = useState<Entry[]>([]);
   const [tab, setTab] = useState<'pending' | 'add' | 'approved'>('pending');
 
-  // Direct add form
   const [category, setCategory] = useState<Category>('word');
   const [title, setTitle] = useState('');
   const [definitionLocal, setDefinitionLocal] = useState('');
@@ -26,11 +26,15 @@ export default function AdminPage() {
   const [saving, setSaving] = useState(false);
 
   async function fetchAllEntries() {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('entries')
       .select('*')
       .order('created_at', { ascending: false });
-    if (data) setEntries(data as Entry[]);
+    if (error) {
+      setActionError(error.message);
+    } else if (data) {
+      setEntries(data as Entry[]);
+    }
   }
 
   useEffect(() => {
@@ -61,12 +65,22 @@ export default function AdminPage() {
   }
 
   async function approveEntry(id: string) {
-    await supabase.from('entries').update({ status: 'approved' }).eq('id', id);
+    setActionError('');
+    const { error } = await supabase.from('entries').update({ status: 'approved' }).eq('id', id);
+    if (error) {
+      setActionError(error.message);
+      return;
+    }
     fetchAllEntries();
   }
 
   async function deleteEntry(id: string) {
-    await supabase.from('entries').delete().eq('id', id);
+    setActionError('');
+    const { error } = await supabase.from('entries').delete().eq('id', id);
+    if (error) {
+      setActionError(error.message);
+      return;
+    }
     fetchAllEntries();
   }
 
@@ -74,7 +88,9 @@ export default function AdminPage() {
     e.preventDefault();
     if (!title.trim() || !definitionLocal.trim()) return;
     setSaving(true);
-    await supabase.from('entries').insert([
+    setActionError('');
+
+    const { error } = await supabase.from('entries').insert([
       {
         encyclopedia: 'venda-encyclopedia',
         category,
@@ -88,7 +104,14 @@ export default function AdminPage() {
         status: 'approved',
       },
     ]);
+
     setSaving(false);
+
+    if (error) {
+      setActionError(`Save failed: ${error.message}`);
+      return;
+    }
+
     setTitle('');
     setDefinitionLocal('');
     setExampleLocal('');
@@ -177,6 +200,12 @@ export default function AdminPage() {
       </header>
 
       <main className="max-w-4xl mx-auto px-4 sm:px-6 py-8">
+        {actionError && (
+          <div className="mb-5 p-4 rounded-2xl bg-red-50 border border-red-200 text-sm text-red-800">
+            {actionError}
+          </div>
+        )}
+
         <div className="flex flex-wrap gap-2 mb-6">
           <button
             onClick={() => setTab('pending')}
