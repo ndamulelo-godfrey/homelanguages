@@ -36,12 +36,38 @@ export interface Entry {
   created_at: string;
 }
 
+export interface AdItem {
+  id: string;
+  encyclopedia: string;
+  title: string;
+  subtitle: string | null;
+  source_name: string | null;
+  image_url: string;
+  target_url: string;
+  placement: 'banner' | 'grid';
+  is_active: boolean;
+  created_at: string;
+}
+
 export function getYouTubeId(url: string | null): string | null {
   if (!url) return null;
   const match = url.match(
     /(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|v\/|shorts\/))([a-zA-Z0-9_-]{11})/
   );
   return match ? match[1] : null;
+}
+
+export function pairLyricsLines(
+  localText: string,
+  enText: string | null
+): { local: string; en: string | null }[] {
+  const localLines = localText.split(/\r?\n/);
+  const enLines = enText ? enText.split(/\r?\n/) : [];
+
+  return localLines.map((line, index) => ({
+    local: line,
+    en: enLines[index]?.trim() ? enLines[index].trim() : null,
+  }));
 }
 
 export function normalizeVenda(text: string): string {

@@ -2,8 +2,18 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Check, Trash2, LogOut, ShieldCheck, Plus, ArrowLeft, Pencil, X } from 'lucide-react';
-import { supabase, Entry, Category, normalizeVenda } from '@/lib/supabase';
+import {
+  Check,
+  Trash2,
+  LogOut,
+  ShieldCheck,
+  Plus,
+  ArrowLeft,
+  Pencil,
+  X,
+  ShoppingBag,
+} from 'lucide-react';
+import { supabase, Entry, AdItem, Category, normalizeVenda } from '@/lib/supabase';
 
 export default function AdminPage() {
   const [userEmail, setUserEmail] = useState<string | null>(null);
@@ -15,7 +25,8 @@ export default function AdminPage() {
   const [loading, setLoading] = useState(true);
 
   const [entries, setEntries] = useState<Entry[]>([]);
-  const [tab, setTab] = useState<'pending' | 'add' | 'approved'>('approved');
+  const [ads, setAds] = useState<AdItem[]>([]);
+  const [tab, setTab] = useState<'pending' | 'add' | 'approved' | 'ads'>('approved');
 
   // Add new entry state
   const [category, setCategory] = useState<Category>('word');
@@ -40,15 +51,29 @@ export default function AdminPage() {
   const [editImageUrl, setEditImageUrl] = useState('');
   const [updating, setUpdating] = useState(false);
 
-  async function fetchAllEntries() {
-    const { data, error } = await supabase
-      .from('entries')
-      .select('*')
-      .order('created_at', { ascending: false });
-    if (error) {
-      setActionError(`Load failed: ${error.message}`);
-    } else if (data) {
-      setEntries(data as Entry[]);
+  // Product Ad box state
+  const [adTitle, setAdTitle] = useState('');
+  const [adSubtitle, setAdSubtitle] = useState('');
+  const [adSource, setAdSource] = useState('');
+  const [adImageUrl, setAdImageUrl] = useState('');
+  const [adTargetUrl, setAdTargetUrl] = useState('');
+  const [adPlacement, setAdPlacement] = useState<'banner' | 'grid'>('banner');
+  const [savingAd, setSavingAd] = useState(false);
+
+  async function fetchAllData() {
+    const [entriesRes, adsRes] = await Promise.all([
+      supabase.from('entries').select('*').order('created_at', { ascending: false }),
+      supabase.from('ads').select('*').order('created_at', { ascending: false }),
+    ]);
+
+    if (entriesRes.error) {
+      setActionError(`Load failed: ${entriesRes.error.message}`);
+    } else if (entriesRes.data) {
+      setEntries(entriesRes.data as Entry[]);
+    }
+
+    if (!adsRes.error && adsRes.data) {
+      setAds(adsRes.data as AdItem[]);
     }
   }
 
@@ -57,7 +82,7 @@ export default function AdminPage() {
       const currentUser = data.session?.user?.email || null;
       setUserEmail(currentUser);
       setLoading(false);
-      if (currentUser) fetchAllEntries();
+      if (currentUser) fetchAllData();
     });
   }, []);
 
@@ -69,7 +94,7 @@ export default function AdminPage() {
       setAuthError(error.message);
     } else if (data.user) {
       setUserEmail(data.user.email || null);
-      fetchAllEntries();
+      fetchAllData();
     }
   }
 
@@ -77,6 +102,7 @@ export default function AdminPage() {
     await supabase.auth.signOut();
     setUserEmail(null);
     setEntries([]);
+    setAds([]);
   }
 
   function startEditing(item: Entry) {
@@ -124,7 +150,7 @@ export default function AdminPage() {
 
     setEditingEntry(null);
     setActionSuccess('Entry updated successfully.');
-    fetchAllEntries();
+    fetchAllData();
   }
 
   async function approveEntry(id: string) {
@@ -136,7 +162,7 @@ export default function AdminPage() {
       return;
     }
     setActionSuccess('Entry approved and published.');
-    fetchAllEntries();
+    fetchAllData();
   }
 
   async function deleteEntry(id: string) {
@@ -147,7 +173,7 @@ export default function AdminPage() {
       setActionError(`Delete failed: ${error.message}`);
       return;
     }
-    fetchAllEntries();
+    fetchAllData();
   }
 
   async function handleDirectAdd(e: React.FormEvent) {
@@ -190,7 +216,56 @@ export default function AdminPage() {
     setImageUrl('');
     setActionSuccess('Saved and published to Venda Encyclopedia!');
     setTab('approved');
-    fetchAllEntries();
+    fetchAllData();
+  }
+
+  async function handleAddAd(e: React.FormEvent) {
+    e.preventDefault();
+    if (!adTitle.trim() || !adImageUrl.trim() || !adTargetUrl.trim()) return;
+    setSavingAd(true);
+    setActionError('');
+    setActionSuccess('');
+
+    const { error } = await supabase.from('ads').insert([
+      {
+        encyclopedia: 'all',
+        title: adTitle.trim(),
+        subtitle: adSubtitle.trim() || null,
+        source_name: adSource.trim() || null,
+        image_url: adImageUrl.trim(),
+        target_url: adTargetUrl.trim(),
+        placement: adPlacement,
+        is_active: true,
+      },
+    ]);
+
+    setSavingAd(false);
+
+    if (error) {
+      setActionError(`Could not save product box: ${error.message}`);
+      return;
+    }
+
+    setAdTitle('');
+    setAdSubtitle('');
+    setAdSource('');
+    setAdImageUrl('');
+    setAdTargetUrl('');
+    setActionSuccess('Product showcase box added!');
+    fetchAllData();
+  }
+
+  async function toggleAdActive(ad: AdItem) {
+    const { error } = await supabase
+      .from('ads')
+      .update({ is_active: !ad.is_active })
+      .eq('id', ad.id);
+    if (!error) fetchAllData();
+  }
+
+  async function deleteAd(id: string) {
+    const { error } = await supabase.from('ads').delete().eq('id', id);
+    if (!error) fetchAllData();
   }
 
   if (loading) {
@@ -308,6 +383,15 @@ export default function AdminPage() {
             }`}
           >
             Pending Review ({pendingList.length})
+          </button>
+          <button
+            onClick={() => setTab('ads')}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs sm:text-sm font-semibold cursor-pointer ${
+              tab === 'ads' ? 'bg-[#1F4E3D] text-white' : 'bg-white border border-[#E6DFD3]'
+            }`}
+          >
+            <ShoppingBag className="w-4 h-4" />
+            <span>Product Ads ({ads.length})</span>
           </button>
         </div>
 
@@ -482,8 +566,13 @@ export default function AdminPage() {
               <label className="block font-semibold mb-1">
                 {category === 'lyrics' ? 'English Lyrics Translation (optional)' : 'English Definition (optional)'}
               </label>
+              {category === 'lyrics' && (
+                <p className="text-xs text-[#6B645B] mb-1">
+                  Put each English line on the same line number so it pairs directly underneath each Tshivenda line.
+                </p>
+              )}
               <textarea
-                rows={category === 'lyrics' ? 5 : 2}
+                rows={category === 'lyrics' ? 6 : 2}
                 value={definitionEn}
                 onChange={(e) => setDefinitionEn(e.target.value)}
                 className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5"
@@ -531,6 +620,146 @@ export default function AdminPage() {
                 </div>
               </div>
             ))}
+          </div>
+        )}
+
+        {tab === 'ads' && (
+          <div className="space-y-6">
+            <form
+              onSubmit={handleAddAd}
+              className="rounded-2xl bg-white border border-[#E6DFD3] p-6 space-y-4 text-sm"
+            >
+              <div>
+                <h2 className="text-lg font-bold">Add Reserved Product Picture Box</h2>
+                <p className="text-xs text-[#6B645B] mt-0.5">
+                  Non-intrusive static product cards placed gently on the page—no pop-ups or overlays.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold mb-1">Product Name *</label>
+                  <input
+                    required
+                    type="text"
+                    value={adTitle}
+                    onChange={(e) => setAdTitle(e.target.value)}
+                    placeholder="e.g. Tshivenda Dictionary & Grammar Guide"
+                    className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Source / Store Name</label>
+                  <input
+                    type="text"
+                    value={adSource}
+                    onChange={(e) => setAdSource(e.target.value)}
+                    placeholder="e.g. Takealot / Local Venda Craft"
+                    className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold mb-1">Short Description</label>
+                <input
+                  type="text"
+                  value={adSubtitle}
+                  onChange={(e) => setAdSubtitle(e.target.value)}
+                  placeholder="Optional one-line note about the product"
+                  className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold mb-1">Product Picture URL *</label>
+                  <input
+                    required
+                    type="url"
+                    value={adImageUrl}
+                    onChange={(e) => setAdImageUrl(e.target.value)}
+                    placeholder="https://..."
+                    className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Product Link URL *</label>
+                  <input
+                    required
+                    type="url"
+                    value={adTargetUrl}
+                    onChange={(e) => setAdTargetUrl(e.target.value)}
+                    placeholder="https://..."
+                    className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold mb-1">Box Placement</label>
+                <select
+                  value={adPlacement}
+                  onChange={(e) => setAdPlacement(e.target.value as 'banner' | 'grid')}
+                  className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5 bg-white"
+                >
+                  <option value="banner">Top Horizontal Strip (below categories)</option>
+                  <option value="grid">Bottom Product Showcase Grid (3-column boxes)</option>
+                </select>
+              </div>
+
+              <button
+                type="submit"
+                disabled={savingAd}
+                className="px-6 py-2.5 rounded-full bg-[#1F4E3D] text-white font-semibold hover:bg-[#163A2D] cursor-pointer"
+              >
+                {savingAd ? 'Saving...' : 'Add Product Box'}
+              </button>
+            </form>
+
+            {ads.length > 0 && (
+              <div className="space-y-3">
+                {ads.map((ad) => (
+                  <div
+                    key={ad.id}
+                    className="rounded-2xl bg-white border border-[#E6DFD3] p-4 flex items-center justify-between gap-4"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <img
+                        src={ad.image_url}
+                        alt={ad.title}
+                        className="w-12 h-12 rounded-xl object-cover bg-[#F3EFE6] shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <div className="text-[11px] uppercase font-bold text-[#1F4E3D]">
+                          {ad.placement} {ad.source_name ? `• ${ad.source_name}` : ''}
+                        </div>
+                        <h4 className="font-bold text-sm truncate">{ad.title}</h4>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        onClick={() => toggleAdActive(ad)}
+                        className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer ${
+                          ad.is_active
+                            ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                            : 'bg-[#F3EFE6] text-[#6B645B]'
+                        }`}
+                      >
+                        {ad.is_active ? 'Active' : 'Paused'}
+                      </button>
+                      <button
+                        onClick={() => deleteAd(ad.id)}
+                        className="p-2 rounded-full text-red-600 hover:bg-red-50 cursor-pointer"
+                        title="Delete product box"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </main>
@@ -652,8 +881,13 @@ export default function AdminPage() {
               <label className="block font-semibold mb-1">
                 {editCategory === 'lyrics' ? 'English Lyrics Translation' : 'English Definition'}
               </label>
+              {editCategory === 'lyrics' && (
+                <p className="text-xs text-[#6B645B] mb-1">
+                  Match each English line to the same line number as the Tshivenda lyrics above.
+                </p>
+              )}
               <textarea
-                rows={editCategory === 'lyrics' ? 5 : 2}
+                rows={editCategory === 'lyrics' ? 6 : 2}
                 value={editDefinitionEn}
                 onChange={(e) => setEditDefinitionEn(e.target.value)}
                 className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5"

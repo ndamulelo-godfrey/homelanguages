@@ -16,15 +16,28 @@ import {
   Sparkles,
   CheckCircle2,
   Globe,
+  ExternalLink,
+  ShoppingBag,
 } from 'lucide-react';
-import { supabase, Entry, Category, normalizeVenda, getYouTubeId } from '@/lib/supabase';
+import {
+  supabase,
+  Entry,
+  AdItem,
+  Category,
+  normalizeVenda,
+  getYouTubeId,
+  pairLyricsLines,
+} from '@/lib/supabase';
 import { Lang, uiText } from '@/lib/dictionary';
+import { getLanguageTheme } from '@/lib/themes';
 
 export default function VendaEncyclopediaPage() {
+  const theme = getLanguageTheme('venda-encyclopedia');
   const [lang, setLang] = useState<Lang>('ven');
   const t = uiText[lang];
 
   const [entries, setEntries] = useState<Entry[]>([]);
+  const [ads, setAds] = useState<AdItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<'all' | Category>('all');
@@ -50,21 +63,32 @@ export default function VendaEncyclopediaPage() {
   const resultsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    async function loadEntries() {
+    async function loadData() {
       setLoading(true);
-      const { data, error } = await supabase
-        .from('entries')
-        .select('*')
-        .eq('encyclopedia', 'venda-encyclopedia')
-        .eq('status', 'approved')
-        .order('created_at', { ascending: false });
+      const [entriesRes, adsRes] = await Promise.all([
+        supabase
+          .from('entries')
+          .select('*')
+          .eq('encyclopedia', 'venda-encyclopedia')
+          .eq('status', 'approved')
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('ads')
+          .select('*')
+          .eq('is_active', true)
+          .in('encyclopedia', ['all', 'venda-encyclopedia'])
+          .order('created_at', { ascending: false }),
+      ]);
 
-      if (!error && data) {
-        setEntries(data as Entry[]);
+      if (!entriesRes.error && entriesRes.data) {
+        setEntries(entriesRes.data as Entry[]);
+      }
+      if (!adsRes.error && adsRes.data) {
+        setAds(adsRes.data as AdItem[]);
       }
       setLoading(false);
     }
-    loadEntries();
+    loadData();
   }, []);
 
   const filteredEntries = useMemo(() => {
@@ -85,6 +109,9 @@ export default function VendaEncyclopediaPage() {
     const proverbs = entries.filter((e) => e.category === 'proverb');
     return proverbs[0] || null;
   }, [entries]);
+
+  const bannerAd = useMemo(() => ads.find((a) => a.placement === 'banner') || null, [ads]);
+  const gridAds = useMemo(() => ads.filter((a) => a.placement === 'grid'), [ads]);
 
   function scrollToExplore(cat: 'all' | Category = 'all') {
     setSelectedCategory(cat);
@@ -143,6 +170,10 @@ export default function VendaEncyclopediaPage() {
   }
 
   const selectedYouTubeId = selectedEntry ? getYouTubeId(selectedEntry.youtube_url) : null;
+  const pairedLines =
+    selectedEntry && selectedEntry.category === 'lyrics'
+      ? pairLyricsLines(selectedEntry.definition_local, selectedEntry.definition_en)
+      : [];
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -154,13 +185,14 @@ export default function VendaEncyclopediaPage() {
             <Link
               href="/"
               title={t.allLanguages}
-              className="w-9 h-9 rounded-lg bg-[#1F4E3D] text-white flex items-center justify-center font-bold text-sm shrink-0 hover:bg-[#163A2D] transition"
+              style={{ backgroundColor: theme.primary }}
+              className="w-9 h-9 rounded-lg text-white flex items-center justify-center font-bold text-sm shrink-0 hover:opacity-90 transition"
             >
-              VE
+              {theme.badge}
             </Link>
             <div className="truncate">
               <div className="font-bold text-base sm:text-lg text-[#1C1917] leading-none truncate">
-                Venda Encyclopedia
+                {theme.name}
               </div>
               <div className="text-[11px] text-[#6B645B] mt-0.5 truncate">{t.siteSubtitle}</div>
             </div>
@@ -170,7 +202,7 @@ export default function VendaEncyclopediaPage() {
           <nav className="flex items-center gap-2 sm:gap-4">
             <button
               onClick={() => scrollToExplore('all')}
-              className="hidden md:inline-flex items-center gap-1.5 text-sm font-medium text-[#44403C] hover:text-[#1F4E3D] transition cursor-pointer"
+              className="hidden md:inline-flex items-center gap-1.5 text-sm font-medium text-[#44403C] hover:opacity-80 transition cursor-pointer"
             >
               <Compass className="w-4 h-4" />
               <span>{t.navExplore}</span>
@@ -181,9 +213,9 @@ export default function VendaEncyclopediaPage() {
                 setSubmitDone(false);
                 setShowContribute(true);
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-[#D6CEC0] text-xs sm:text-sm font-medium text-[#1C1917] hover:border-[#1F4E3D] hover:text-[#1F4E3D] transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-[#D6CEC0] text-xs sm:text-sm font-medium text-[#1C1917] hover:border-[#1F4E3D] transition cursor-pointer"
             >
-              <PlusCircle className="w-4 h-4 text-[#1F4E3D]" />
+              <PlusCircle style={{ color: theme.primary }} className="w-4 h-4" />
               <span>{t.navContribute}</span>
             </button>
 
@@ -199,7 +231,8 @@ export default function VendaEncyclopediaPage() {
             <button
               onClick={() => setLang((prev) => (prev === 'ven' ? 'en' : 'ven'))}
               title={lang === 'ven' ? 'Switch site interface to English' : 'Humisani kha Tshivenḓa'}
-              className="inline-flex items-center justify-center min-w-[3.25rem] h-9 px-3 rounded-full bg-[#1F4E3D] text-white text-xs sm:text-sm font-bold tracking-wide hover:bg-[#163A2D] transition shadow-sm cursor-pointer"
+              style={{ backgroundColor: theme.primary }}
+              className="inline-flex items-center justify-center min-w-[3.25rem] h-9 px-3 rounded-full text-white text-xs sm:text-sm font-bold tracking-wide hover:opacity-90 transition shadow-sm cursor-pointer"
             >
               {lang === 'ven' ? 'ENG' : 'VEN'}
             </button>
@@ -245,7 +278,8 @@ export default function VendaEncyclopediaPage() {
           <div className="mt-4 flex items-center justify-center gap-3">
             <button
               onClick={() => scrollToExplore(selectedCategory)}
-              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#1F4E3D] text-white text-sm font-semibold hover:bg-[#163A2D] transition shadow-sm cursor-pointer"
+              style={{ backgroundColor: theme.primary }}
+              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full text-white text-sm font-semibold hover:opacity-90 transition shadow-sm cursor-pointer"
             >
               <Search className="w-4 h-4" />
               <span>{t.btnSearch}</span>
@@ -255,9 +289,9 @@ export default function VendaEncyclopediaPage() {
                 setQuery('');
                 scrollToExplore('all');
               }}
-              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-white border border-[#D6CEC0] text-[#1C1917] text-sm font-semibold hover:border-[#1F4E3D] hover:text-[#1F4E3D] transition cursor-pointer"
+              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-white border border-[#D6CEC0] text-[#1C1917] text-sm font-semibold hover:border-[#1F4E3D] transition cursor-pointer"
             >
-              <Compass className="w-4 h-4 text-[#1F4E3D]" />
+              <Compass style={{ color: theme.primary }} className="w-4 h-4" />
               <span>{t.btnExplore}</span>
             </button>
           </div>
@@ -265,10 +299,10 @@ export default function VendaEncyclopediaPage() {
       </section>
 
       {/* Featured Category Cards */}
-      <section className="max-w-6xl mx-auto px-4 sm:px-6 pb-8 w-full">
+      <section className="max-w-6xl mx-auto px-4 sm:px-6 pb-6 w-full">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-sm sm:text-base font-bold text-[#1C1917]">{t.featuredHeading}</h2>
-          <Link href="/" className="text-xs text-[#6B645B] hover:text-[#1F4E3D] inline-flex items-center gap-1">
+          <Link href="/" className="text-xs text-[#6B645B] hover:text-[#1C1917] inline-flex items-center gap-1">
             <Globe className="w-3.5 h-3.5" />
             <span>HomeLanguages</span>
           </Link>
@@ -277,9 +311,12 @@ export default function VendaEncyclopediaPage() {
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
           <button
             onClick={() => scrollToExplore('word')}
-            className="text-left rounded-2xl bg-white border border-[#E6DFD3] p-4 hover:border-[#1F4E3D] hover:shadow-sm transition cursor-pointer"
+            className="text-left rounded-2xl bg-white border border-[#E6DFD3] p-4 hover:shadow-sm transition cursor-pointer"
           >
-            <div className="w-10 h-10 rounded-xl bg-[#F3EFE6] text-[#1F4E3D] flex items-center justify-center font-bold text-sm mb-3">
+            <div
+              style={{ backgroundColor: theme.softBg, color: theme.primary }}
+              className="w-10 h-10 rounded-xl flex items-center justify-center font-bold text-sm mb-3"
+            >
               A–Z
             </div>
             <div className="font-bold text-sm text-[#1C1917]">{t.catWord}</div>
@@ -288,9 +325,12 @@ export default function VendaEncyclopediaPage() {
 
           <button
             onClick={() => scrollToExplore('proverb')}
-            className="text-left rounded-2xl bg-white border border-[#E6DFD3] p-4 hover:border-[#1F4E3D] hover:shadow-sm transition cursor-pointer"
+            className="text-left rounded-2xl bg-white border border-[#E6DFD3] p-4 hover:shadow-sm transition cursor-pointer"
           >
-            <div className="w-10 h-10 rounded-xl bg-[#F3EFE6] text-[#1F4E3D] flex items-center justify-center mb-3">
+            <div
+              style={{ backgroundColor: theme.softBg, color: theme.primary }}
+              className="w-10 h-10 rounded-xl flex items-center justify-center mb-3"
+            >
               <Quote className="w-5 h-5" />
             </div>
             <div className="font-bold text-sm text-[#1C1917]">{t.catProverb}</div>
@@ -299,9 +339,12 @@ export default function VendaEncyclopediaPage() {
 
           <button
             onClick={() => scrollToExplore('lyrics')}
-            className="text-left rounded-2xl bg-white border border-[#E6DFD3] p-4 hover:border-[#1F4E3D] hover:shadow-sm transition cursor-pointer"
+            className="text-left rounded-2xl bg-white border border-[#E6DFD3] p-4 hover:shadow-sm transition cursor-pointer"
           >
-            <div className="w-10 h-10 rounded-xl bg-[#F3EFE6] text-[#1F4E3D] flex items-center justify-center mb-3">
+            <div
+              style={{ backgroundColor: theme.softBg, color: theme.primary }}
+              className="w-10 h-10 rounded-xl flex items-center justify-center mb-3"
+            >
               <Music className="w-5 h-5" />
             </div>
             <div className="font-bold text-sm text-[#1C1917]">{t.catLyrics}</div>
@@ -310,9 +353,12 @@ export default function VendaEncyclopediaPage() {
 
           <button
             onClick={() => scrollToExplore('animal')}
-            className="text-left rounded-2xl bg-white border border-[#E6DFD3] p-4 hover:border-[#1F4E3D] hover:shadow-sm transition cursor-pointer"
+            className="text-left rounded-2xl bg-white border border-[#E6DFD3] p-4 hover:shadow-sm transition cursor-pointer"
           >
-            <div className="w-10 h-10 rounded-xl bg-[#F3EFE6] text-[#1F4E3D] flex items-center justify-center mb-3">
+            <div
+              style={{ backgroundColor: theme.softBg, color: theme.primary }}
+              className="w-10 h-10 rounded-xl flex items-center justify-center mb-3"
+            >
               <Sparkles className="w-5 h-5" />
             </div>
             <div className="font-bold text-sm text-[#1C1917]">{t.catAnimal}</div>
@@ -321,9 +367,12 @@ export default function VendaEncyclopediaPage() {
 
           <button
             onClick={() => scrollToExplore('plant')}
-            className="text-left rounded-2xl bg-white border border-[#E6DFD3] p-4 hover:border-[#1F4E3D] hover:shadow-sm transition cursor-pointer"
+            className="text-left rounded-2xl bg-white border border-[#E6DFD3] p-4 hover:shadow-sm transition cursor-pointer"
           >
-            <div className="w-10 h-10 rounded-xl bg-[#F3EFE6] text-[#1F4E3D] flex items-center justify-center mb-3">
+            <div
+              style={{ backgroundColor: theme.softBg, color: theme.primary }}
+              className="w-10 h-10 rounded-xl flex items-center justify-center mb-3"
+            >
               <Trees className="w-5 h-5" />
             </div>
             <div className="font-bold text-sm text-[#1C1917]">{t.catPlant}</div>
@@ -352,18 +401,77 @@ export default function VendaEncyclopediaPage() {
         {proverbOfDay && (
           <div className="mt-5 rounded-2xl bg-[#EFECE4] border border-[#E2DACB] px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div className="text-xs sm:text-sm">
-              <span className="font-bold text-[#1F4E3D] mr-2">{t.proverbOfDay}:</span>
+              <span style={{ color: theme.primary }} className="font-bold mr-2">
+                {t.proverbOfDay}:
+              </span>
               <span className="font-semibold text-[#1C1917]">&ldquo;{proverbOfDay.title}&rdquo;</span>
               <span className="text-[#57534E] ml-2">— {proverbOfDay.definition_local}</span>
             </div>
             <button
               onClick={() => setSelectedEntry(proverbOfDay)}
-              className="text-xs font-semibold text-[#1F4E3D] hover:underline shrink-0 text-left cursor-pointer"
+              style={{ color: theme.primary }}
+              className="text-xs font-semibold hover:underline shrink-0 text-left cursor-pointer"
             >
               {t.btnExplore} →
             </button>
           </div>
         )}
+
+        {/* Reserved Product Showcase Strip (Non-Intrusive Banner Box) */}
+        <div className="mt-5">
+          {bannerAd ? (
+            <a
+              href={bannerAd.target_url}
+              target="_blank"
+              rel="sponsored noopener noreferrer"
+              className="group rounded-2xl bg-white border border-[#E6DFD3] p-3.5 sm:p-4 flex items-center gap-4 hover:shadow-sm transition"
+            >
+              <img
+                src={bannerAd.image_url}
+                alt={bannerAd.title}
+                className="w-20 h-20 sm:w-24 sm:h-24 rounded-xl object-cover bg-[#F3EFE6] shrink-0"
+              />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-full bg-[#F3EFE6] text-[#6B645B]">
+                    {bannerAd.source_name ? `Featured • ${bannerAd.source_name}` : 'Featured Product'}
+                  </span>
+                </div>
+                <h3 className="font-bold text-sm sm:text-base text-[#1C1917] mt-1 truncate">
+                  {bannerAd.title}
+                </h3>
+                {bannerAd.subtitle && (
+                  <p className="text-xs sm:text-sm text-[#57534E] line-clamp-2 mt-0.5">
+                    {bannerAd.subtitle}
+                  </p>
+                )}
+              </div>
+              <span
+                style={{ color: theme.primary }}
+                className="hidden sm:inline-flex items-center gap-1 text-xs font-semibold shrink-0"
+              >
+                <span>View</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </span>
+            </a>
+          ) : (
+            <div className="rounded-2xl bg-white/60 border border-dashed border-[#D6CEC0] px-4 py-3 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-11 h-11 rounded-xl bg-[#F3EFE6] text-[#78716C] flex items-center justify-center shrink-0">
+                  <ShoppingBag className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[10px] uppercase tracking-wider font-bold text-[#78716C]">
+                    Product Showcase Space
+                  </div>
+                  <p className="text-xs text-[#57534E] truncate">
+                    Reserved picture box for cultural books, crafts, and partner products (managed in Admin).
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
       </section>
 
       {/* Live Encyclopedia Results Grid */}
@@ -394,9 +502,10 @@ export default function VendaEncyclopediaPage() {
                 <button
                   key={cat}
                   onClick={() => setSelectedCategory(cat)}
+                  style={active ? { backgroundColor: theme.primary } : undefined}
                   className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer ${
                     active
-                      ? 'bg-[#1F4E3D] text-white'
+                      ? 'text-white'
                       : 'bg-white border border-[#E6DFD3] text-[#57534E] hover:border-[#1F4E3D]'
                   }`}
                 >
@@ -421,7 +530,8 @@ export default function VendaEncyclopediaPage() {
                 setSubmitDone(false);
                 setShowContribute(true);
               }}
-              className="mt-4 inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#1F4E3D] text-white text-sm font-semibold hover:bg-[#163A2D] transition cursor-pointer"
+              style={{ backgroundColor: theme.primary }}
+              className="mt-4 inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-white text-sm font-semibold hover:opacity-90 transition cursor-pointer"
             >
               <PlusCircle className="w-4 h-4" />
               <span>{t.navContribute}</span>
@@ -438,7 +548,7 @@ export default function VendaEncyclopediaPage() {
                 <article
                   key={item.id}
                   onClick={() => setSelectedEntry(item)}
-                  className="group rounded-2xl bg-white border border-[#E6DFD3] overflow-hidden hover:border-[#1F4E3D] hover:shadow-md transition flex flex-col justify-between cursor-pointer"
+                  className="group rounded-2xl bg-white border border-[#E6DFD3] overflow-hidden hover:shadow-md transition flex flex-col justify-between cursor-pointer"
                 >
                   <div>
                     {thumbUrl && (
@@ -450,7 +560,10 @@ export default function VendaEncyclopediaPage() {
                         />
                         {ytId && (
                           <div className="absolute inset-0 bg-black/25 flex items-center justify-center">
-                            <div className="w-11 h-11 rounded-full bg-[#1F4E3D]/95 text-white flex items-center justify-center shadow-md">
+                            <div
+                              style={{ backgroundColor: theme.primary }}
+                              className="w-11 h-11 rounded-full text-white flex items-center justify-center shadow-md"
+                            >
                               <Play className="w-5 h-5 fill-current ml-0.5" />
                             </div>
                           </div>
@@ -459,7 +572,10 @@ export default function VendaEncyclopediaPage() {
                     )}
                     <div className="p-5">
                       <div className="flex items-center justify-between gap-2 mb-2">
-                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#F3EFE6] text-[#1F4E3D]">
+                        <span
+                          style={{ backgroundColor: theme.softBg, color: theme.primary }}
+                          className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold"
+                        >
                           {categoryBadge(item.category)}
                         </span>
                         {lang === 'en' && item.title_en && (
@@ -467,9 +583,7 @@ export default function VendaEncyclopediaPage() {
                         )}
                       </div>
 
-                      <h3 className="text-lg font-bold text-[#1C1917] group-hover:text-[#1F4E3D] transition">
-                        {item.title}
-                      </h3>
+                      <h3 className="text-lg font-bold text-[#1C1917] transition">{item.title}</h3>
 
                       <p className="mt-2 text-sm text-[#44403C] leading-relaxed line-clamp-3 whitespace-pre-line">
                         {item.definition_local}
@@ -485,7 +599,7 @@ export default function VendaEncyclopediaPage() {
 
                   <div className="px-5 py-3 bg-[#FAF8F3] border-t border-[#F0EAE0] flex items-center justify-between">
                     <span className="text-[11px] text-[#78716C]">
-                      {item.contributor_name ? `By ${item.contributor_name}` : 'Venda Encyclopedia'}
+                      {item.contributor_name ? `By ${item.contributor_name}` : theme.name}
                     </span>
                   </div>
                 </article>
@@ -493,6 +607,71 @@ export default function VendaEncyclopediaPage() {
             })}
           </div>
         )}
+
+        {/* Reserved Product Showcase Grid Boxes at Bottom of Page */}
+        <section className="mt-12 pt-8 border-t border-[#E6DFD3]">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-xs uppercase tracking-wider font-bold text-[#78716C]">
+              Featured Products &amp; Books
+            </h3>
+            <span className="text-[11px] text-[#A8A29E]">Partner Showcase</span>
+          </div>
+
+          {gridAds.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {gridAds.map((ad) => (
+                <a
+                  key={ad.id}
+                  href={ad.target_url}
+                  target="_blank"
+                  rel="sponsored noopener noreferrer"
+                  className="group rounded-2xl bg-white border border-[#E6DFD3] overflow-hidden hover:shadow-md transition flex flex-col"
+                >
+                  <div className="h-40 w-full bg-[#F3EFE6] overflow-hidden">
+                    <img
+                      src={ad.image_url}
+                      alt={ad.title}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    />
+                  </div>
+                  <div className="p-4 flex-1 flex flex-col justify-between">
+                    <div>
+                      <span className="text-[10px] uppercase tracking-wider font-bold text-[#78716C]">
+                        {ad.source_name || 'Partner Product'}
+                      </span>
+                      <h4 className="font-bold text-sm text-[#1C1917] mt-1">{ad.title}</h4>
+                      {ad.subtitle && (
+                        <p className="text-xs text-[#57534E] mt-1 line-clamp-2">{ad.subtitle}</p>
+                      )}
+                    </div>
+                    <div
+                      style={{ color: theme.primary }}
+                      className="mt-3 inline-flex items-center gap-1 text-xs font-semibold"
+                    >
+                      <span>View Product</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </div>
+                  </div>
+                </a>
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {[1, 2, 3].map((slot) => (
+                <div
+                  key={slot}
+                  className="rounded-2xl bg-white/50 border border-dashed border-[#D6CEC0] p-5 flex flex-col items-center justify-center text-center min-h-[150px]"
+                >
+                  <ShoppingBag className="w-6 h-6 text-[#A8A29E] mb-2" />
+                  <div className="text-xs font-semibold text-[#78716C]">Reserved Product Box #{slot}</div>
+                  <p className="text-[11px] text-[#A8A29E] mt-1">
+                    Add a product picture &amp; link in Admin → Product Ads
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
       </main>
 
       {/* Entry Detail Modal (Single X Close Button) */}
@@ -507,7 +686,10 @@ export default function VendaEncyclopediaPage() {
           >
             {/* Header bar with single X close button */}
             <div className="sticky top-0 z-10 bg-white/95 backdrop-blur px-6 py-4 border-b border-[#F0EAE0] flex items-center justify-between gap-2">
-              <span className="px-3 py-1 rounded-full text-xs font-semibold bg-[#F3EFE6] text-[#1F4E3D]">
+              <span
+                style={{ backgroundColor: theme.softBg, color: theme.primary }}
+                className="px-3 py-1 rounded-full text-xs font-semibold"
+              >
                 {categoryBadge(selectedEntry.category)}
               </span>
               <button
@@ -548,27 +730,37 @@ export default function VendaEncyclopediaPage() {
               )}
 
               {selectedEntry.category === 'lyrics' ? (
-                <>
-                  {/* Lyrics Section */}
-                  <div className="mt-5">
-                    <div className="text-xs font-bold uppercase tracking-wider text-[#1F4E3D] mb-2">
-                      {t.lyricsHeading}
-                    </div>
-                    <p className="text-base text-[#292524] leading-relaxed whitespace-pre-line">
-                      {selectedEntry.definition_local}
-                    </p>
+                <div className="mt-5">
+                  <div
+                    style={{ color: theme.primary }}
+                    className="text-xs font-bold uppercase tracking-wider mb-3"
+                  >
+                    {t.lyricsHeading}
                   </div>
-
-                  {/* Translation at the Bottom */}
-                  <div className="mt-6 pt-5 border-t border-[#E6DFD3]">
-                    <div className="text-xs font-bold uppercase tracking-wider text-[#78716C] mb-2">
-                      {t.translationHeading}
-                    </div>
-                    <p className="text-sm sm:text-base text-[#57534E] leading-relaxed whitespace-pre-line">
-                      {selectedEntry.definition_en || t.noEnglishYet}
-                    </p>
+                  <div className="space-y-2.5 divide-y divide-[#F3EFE6]">
+                    {pairedLines.map((pair, idx) =>
+                      pair.local.trim() === '' ? (
+                        <div key={idx} className="h-3 border-none" />
+                      ) : (
+                        <div key={idx} className="pt-2.5 first:pt-0">
+                          <p className="text-base font-semibold text-[#1C1917] leading-snug">
+                            {pair.local}
+                          </p>
+                          {pair.en && (
+                            <p className="text-sm text-[#6B645B] italic leading-snug mt-0.5">
+                              {pair.en}
+                            </p>
+                          )}
+                        </div>
+                      )
+                    )}
                   </div>
-                </>
+                  {!selectedEntry.definition_en && (
+                    <p className="mt-4 pt-3 border-t border-[#E6DFD3] text-xs text-[#78716C] italic">
+                      {t.noEnglishYet}
+                    </p>
+                  )}
+                </div>
               ) : (
                 <>
                   <p className="mt-4 text-base text-[#292524] leading-relaxed whitespace-pre-line">
@@ -577,7 +769,9 @@ export default function VendaEncyclopediaPage() {
 
                   {selectedEntry.example_local && (
                     <div className="mt-4 p-3.5 rounded-xl bg-[#F8F5EE] border border-[#E6DFD3] text-sm">
-                      <span className="font-bold text-[#1F4E3D] mr-1.5">{t.exampleLabel}</span>
+                      <span style={{ color: theme.primary }} className="font-bold mr-1.5">
+                        {t.exampleLabel}
+                      </span>
                       <span className="italic text-[#44403C]">{selectedEntry.example_local}</span>
                     </div>
                   )}
@@ -623,7 +817,7 @@ export default function VendaEncyclopediaPage() {
 
             {submitDone ? (
               <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-5 text-center">
-                <CheckCircle2 className="w-10 h-10 text-[#1F4E3D] mx-auto mb-2" />
+                <CheckCircle2 style={{ color: theme.primary }} className="w-10 h-10 mx-auto mb-2" />
                 <p className="text-sm font-medium text-[#1C1917]">{t.submitSuccess}</p>
               </div>
             ) : (
@@ -633,7 +827,7 @@ export default function VendaEncyclopediaPage() {
                   <select
                     value={formCategory}
                     onChange={(e) => setFormCategory(e.target.value as Category)}
-                    className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5 bg-white focus:outline-none focus:border-[#1F4E3D]"
+                    className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5 bg-white focus:outline-none"
                   >
                     <option value="word">{t.catWordShort}</option>
                     <option value="proverb">{t.catProverbShort}</option>
@@ -653,7 +847,7 @@ export default function VendaEncyclopediaPage() {
                     value={formTitle}
                     onChange={(e) => setFormTitle(e.target.value)}
                     placeholder={formCategory === 'lyrics' ? 'e.g. Ndi a ni funa — Makhadzi' : 'e.g. Ndou / Mukwa'}
-                    className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5 focus:outline-none focus:border-[#1F4E3D]"
+                    className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5 focus:outline-none"
                   />
                 </div>
 
@@ -665,7 +859,7 @@ export default function VendaEncyclopediaPage() {
                       value={formYoutube}
                       onChange={(e) => setFormYoutube(e.target.value)}
                       placeholder="https://www.youtube.com/watch?v=..."
-                      className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5 focus:outline-none focus:border-[#1F4E3D]"
+                      className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5 focus:outline-none"
                     />
                   </div>
                 )}
@@ -679,7 +873,7 @@ export default function VendaEncyclopediaPage() {
                     rows={formCategory === 'lyrics' ? 5 : 3}
                     value={formDef}
                     onChange={(e) => setFormDef(e.target.value)}
-                    className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5 focus:outline-none focus:border-[#1F4E3D]"
+                    className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5 focus:outline-none"
                   />
                 </div>
 
@@ -690,7 +884,7 @@ export default function VendaEncyclopediaPage() {
                       type="text"
                       value={formExample}
                       onChange={(e) => setFormExample(e.target.value)}
-                      className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5 focus:outline-none focus:border-[#1F4E3D]"
+                      className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5 focus:outline-none"
                     />
                   </div>
                 )}
@@ -702,7 +896,7 @@ export default function VendaEncyclopediaPage() {
                       type="text"
                       value={formTitleEn}
                       onChange={(e) => setFormTitleEn(e.target.value)}
-                      className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5 focus:outline-none focus:border-[#1F4E3D]"
+                      className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5 focus:outline-none"
                     />
                   </div>
                   <div>
@@ -711,7 +905,7 @@ export default function VendaEncyclopediaPage() {
                       type="text"
                       value={formContributor}
                       onChange={(e) => setFormContributor(e.target.value)}
-                      className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5 focus:outline-none focus:border-[#1F4E3D]"
+                      className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5 focus:outline-none"
                     />
                   </div>
                 </div>
@@ -720,11 +914,16 @@ export default function VendaEncyclopediaPage() {
                   <label className="block font-semibold text-[#1C1917] mb-1">
                     {formCategory === 'lyrics' ? t.fieldLyricsEn : t.fieldDefEn}
                   </label>
+                  {formCategory === 'lyrics' && (
+                    <p className="text-xs text-[#6B645B] mb-1">
+                      Put each English line on the same line number so it appears directly under each Tshivenda line.
+                    </p>
+                  )}
                   <textarea
-                    rows={formCategory === 'lyrics' ? 4 : 2}
+                    rows={formCategory === 'lyrics' ? 5 : 2}
                     value={formDefEn}
                     onChange={(e) => setFormDefEn(e.target.value)}
-                    className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5 focus:outline-none focus:border-[#1F4E3D]"
+                    className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5 focus:outline-none"
                   />
                 </div>
 
@@ -736,7 +935,7 @@ export default function VendaEncyclopediaPage() {
                       value={formImage}
                       onChange={(e) => setFormImage(e.target.value)}
                       placeholder="https://images.unsplash.com/..."
-                      className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5 focus:outline-none focus:border-[#1F4E3D]"
+                      className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5 focus:outline-none"
                     />
                   </div>
                 )}
@@ -744,7 +943,8 @@ export default function VendaEncyclopediaPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full py-3 rounded-full bg-[#1F4E3D] text-white font-semibold hover:bg-[#163A2D] transition disabled:opacity-50 cursor-pointer"
+                  style={{ backgroundColor: theme.primary }}
+                  className="w-full py-3 rounded-full text-white font-semibold hover:opacity-90 transition disabled:opacity-50 cursor-pointer"
                 >
                   {submitting ? '...' : t.btnSubmit}
                 </button>
