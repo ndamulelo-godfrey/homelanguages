@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Check, Trash2, LogOut, ShieldCheck, Plus, ArrowLeft } from 'lucide-react';
+import { Check, Trash2, LogOut, ShieldCheck, Plus, ArrowLeft, Pencil, X } from 'lucide-react';
 import { supabase, Entry, Category, normalizeVenda } from '@/lib/supabase';
 
 export default function AdminPage() {
@@ -15,8 +15,9 @@ export default function AdminPage() {
   const [loading, setLoading] = useState(true);
 
   const [entries, setEntries] = useState<Entry[]>([]);
-  const [tab, setTab] = useState<'pending' | 'add' | 'approved'>('pending');
+  const [tab, setTab] = useState<'pending' | 'add' | 'approved'>('approved');
 
+  // Add new entry state
   const [category, setCategory] = useState<Category>('word');
   const [title, setTitle] = useState('');
   const [definitionLocal, setDefinitionLocal] = useState('');
@@ -25,6 +26,17 @@ export default function AdminPage() {
   const [definitionEn, setDefinitionEn] = useState('');
   const [imageUrl, setImageUrl] = useState('');
   const [saving, setSaving] = useState(false);
+
+  // Edit existing entry state
+  const [editingEntry, setEditingEntry] = useState<Entry | null>(null);
+  const [editCategory, setEditCategory] = useState<Category>('word');
+  const [editTitle, setEditTitle] = useState('');
+  const [editDefinitionLocal, setEditDefinitionLocal] = useState('');
+  const [editExampleLocal, setEditExampleLocal] = useState('');
+  const [editTitleEn, setEditTitleEn] = useState('');
+  const [editDefinitionEn, setEditDefinitionEn] = useState('');
+  const [editImageUrl, setEditImageUrl] = useState('');
+  const [updating, setUpdating] = useState(false);
 
   async function fetchAllEntries() {
     const { data, error } = await supabase
@@ -63,6 +75,52 @@ export default function AdminPage() {
     await supabase.auth.signOut();
     setUserEmail(null);
     setEntries([]);
+  }
+
+  function startEditing(item: Entry) {
+    setActionError('');
+    setActionSuccess('');
+    setEditingEntry(item);
+    setEditCategory(item.category);
+    setEditTitle(item.title);
+    setEditDefinitionLocal(item.definition_local);
+    setEditExampleLocal(item.example_local || '');
+    setEditTitleEn(item.title_en || '');
+    setEditDefinitionEn(item.definition_en || '');
+    setEditImageUrl(item.image_url || '');
+  }
+
+  async function handleUpdateEntry(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingEntry || !editTitle.trim() || !editDefinitionLocal.trim()) return;
+    setUpdating(true);
+    setActionError('');
+    setActionSuccess('');
+
+    const { error } = await supabase
+      .from('entries')
+      .update({
+        category: editCategory,
+        title: editTitle.trim(),
+        title_plain: normalizeVenda(editTitle),
+        definition_local: editDefinitionLocal.trim(),
+        example_local: editExampleLocal.trim() || null,
+        title_en: editTitleEn.trim() || null,
+        definition_en: editDefinitionEn.trim() || null,
+        image_url: editImageUrl.trim() || null,
+      })
+      .eq('id', editingEntry.id);
+
+    setUpdating(false);
+
+    if (error) {
+      setActionError(`Update failed: ${error.message}`);
+      return;
+    }
+
+    setEditingEntry(null);
+    setActionSuccess('Entry updated successfully.');
+    fetchAllEntries();
   }
 
   async function approveEntry(id: string) {
@@ -221,12 +279,12 @@ export default function AdminPage() {
 
         <div className="flex flex-wrap gap-2 mb-6">
           <button
-            onClick={() => setTab('pending')}
+            onClick={() => setTab('approved')}
             className={`px-4 py-2 rounded-full text-xs sm:text-sm font-semibold cursor-pointer ${
-              tab === 'pending' ? 'bg-[#1F4E3D] text-white' : 'bg-white border border-[#E6DFD3]'
+              tab === 'approved' ? 'bg-[#1F4E3D] text-white' : 'bg-white border border-[#E6DFD3]'
             }`}
           >
-            Pending Review ({pendingList.length})
+            Published ({approvedList.length})
           </button>
           <button
             onClick={() => setTab('add')}
@@ -238,12 +296,12 @@ export default function AdminPage() {
             <span>Add New Entry</span>
           </button>
           <button
-            onClick={() => setTab('approved')}
+            onClick={() => setTab('pending')}
             className={`px-4 py-2 rounded-full text-xs sm:text-sm font-semibold cursor-pointer ${
-              tab === 'approved' ? 'bg-[#1F4E3D] text-white' : 'bg-white border border-[#E6DFD3]'
+              tab === 'pending' ? 'bg-[#1F4E3D] text-white' : 'bg-white border border-[#E6DFD3]'
             }`}
           >
-            Published ({approvedList.length})
+            Pending Review ({pendingList.length})
           </button>
         </div>
 
@@ -278,6 +336,13 @@ export default function AdminPage() {
                     )}
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      onClick={() => startEditing(item)}
+                      className="inline-flex items-center gap-1 px-3 py-2 rounded-full bg-[#F3EFE6] text-[#1C1917] text-xs font-semibold hover:bg-[#E6DFD3] cursor-pointer"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                      <span>Edit</span>
+                    </button>
                     <button
                       onClick={() => approveEntry(item.id)}
                       className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1F4E3D] text-white text-xs font-semibold hover:bg-[#163A2D] cursor-pointer"
@@ -384,12 +449,6 @@ export default function AdminPage() {
               />
             </div>
 
-            {actionError && (
-              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800 font-medium">
-                {actionError}
-              </div>
-            )}
-
             <button
               type="submit"
               disabled={saving}
@@ -407,23 +466,153 @@ export default function AdminPage() {
                 key={item.id}
                 className="rounded-2xl bg-white border border-[#E6DFD3] p-4 flex items-center justify-between gap-4"
               >
-                <div>
+                <div className="min-w-0">
                   <span className="text-[11px] uppercase font-bold text-[#1F4E3D]">{item.category}</span>
-                  <h3 className="font-bold text-base">{item.title}</h3>
+                  <h3 className="font-bold text-base truncate">{item.title}</h3>
                   <p className="text-xs text-[#57534E] line-clamp-1">{item.definition_local}</p>
                 </div>
-                <button
-                  onClick={() => deleteEntry(item.id)}
-                  className="p-2 rounded-full text-red-600 hover:bg-red-50 cursor-pointer"
-                  title="Delete entry"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    onClick={() => startEditing(item)}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#F3EFE6] text-[#1C1917] text-xs font-semibold hover:bg-[#E6DFD3] cursor-pointer"
+                    title="Edit entry"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                    <span>Edit</span>
+                  </button>
+                  <button
+                    onClick={() => deleteEntry(item.id)}
+                    className="p-2 rounded-full text-red-600 hover:bg-red-50 cursor-pointer"
+                    title="Delete entry"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
             ))}
           </div>
         )}
       </main>
+
+      {/* Edit Entry Modal */}
+      {editingEntry && (
+        <div
+          onClick={() => setEditingEntry(null)}
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <form
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={handleUpdateEntry}
+            className="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-xl border border-[#E6DFD3] space-y-4 text-sm"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-bold text-[#1C1917]">Edit Entry</h3>
+              <button
+                type="button"
+                onClick={() => setEditingEntry(null)}
+                className="p-1.5 rounded-full hover:bg-[#F3EFE6] text-[#57534E] cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div>
+              <label className="block font-semibold mb-1">Category</label>
+              <select
+                value={editCategory}
+                onChange={(e) => setEditCategory(e.target.value as Category)}
+                className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5 bg-white"
+              >
+                <option value="word">Word (Ipfi)</option>
+                <option value="proverb">Proverb / Idiom (Murero)</option>
+                <option value="animal">Animal (Tshipuka)</option>
+                <option value="plant">Plant / Tree (Muri)</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block font-semibold mb-1">Tshivenda Title / Word / Name *</label>
+              <input
+                required
+                type="text"
+                value={editTitle}
+                onChange={(e) => setEditTitle(e.target.value)}
+                className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5"
+              />
+            </div>
+
+            <div>
+              <label className="block font-semibold mb-1">Tshivenda Definition *</label>
+              <textarea
+                required
+                rows={3}
+                value={editDefinitionLocal}
+                onChange={(e) => setEditDefinitionLocal(e.target.value)}
+                className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5"
+              />
+            </div>
+
+            <div>
+              <label className="block font-semibold mb-1">Tshivenda Example Sentence</label>
+              <input
+                type="text"
+                value={editExampleLocal}
+                onChange={(e) => setEditExampleLocal(e.target.value)}
+                className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-semibold mb-1">English Title</label>
+                <input
+                  type="text"
+                  value={editTitleEn}
+                  onChange={(e) => setEditTitleEn(e.target.value)}
+                  className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Image URL</label>
+                <input
+                  type="url"
+                  value={editImageUrl}
+                  onChange={(e) => setEditImageUrl(e.target.value)}
+                  placeholder="https://images.unsplash.com/..."
+                  className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block font-semibold mb-1">English Definition</label>
+              <input
+                type="text"
+                value={editDefinitionEn}
+                onChange={(e) => setEditDefinitionEn(e.target.value)}
+                className="w-full rounded-xl border border-[#D6CEC0] px-3 py-2.5"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditingEntry(null)}
+                className="px-4 py-2 rounded-full border border-[#D6CEC0] text-xs font-semibold text-[#44403C] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={updating}
+                className="px-6 py-2 rounded-full bg-[#1F4E3D] text-white text-xs font-semibold hover:bg-[#163A2D] cursor-pointer"
+              >
+                {updating ? 'Saving...' : 'Save Changes'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

@@ -8,7 +8,6 @@ import {
   PlusCircle,
   Crown,
   X,
-  Share2,
   BookOpen,
   Quote,
   Trees,
@@ -134,11 +133,6 @@ export default function VendaEncyclopediaPage() {
       case 'plant':
         return t.catPlantShort;
     }
-  }
-
-  function shareWhatsApp(item: Entry) {
-    const text = `*${item.title}* (${categoryBadge(item.category)})\n${item.definition_local}\n\n— Venda Encyclopedia (HomeLanguages)`;
-    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
   }
 
   return (
@@ -459,16 +453,6 @@ export default function VendaEncyclopediaPage() {
                   <span className="text-[11px] text-[#78716C]">
                     {item.contributor_name ? `By ${item.contributor_name}` : 'Venda Encyclopedia'}
                   </span>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      shareWhatsApp(item);
-                    }}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#1F4E3D] hover:underline cursor-pointer"
-                  >
-                    <Share2 className="w-3.5 h-3.5" />
-                    <span>WhatsApp</span>
-                  </button>
                 </div>
               </article>
             ))}
@@ -531,17 +515,10 @@ export default function VendaEncyclopediaPage() {
                 </div>
               )}
 
-              <div className="mt-6 flex items-center justify-between gap-3">
-                <button
-                  onClick={() => shareWhatsApp(selectedEntry)}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#1F4E3D] text-white text-xs sm:text-sm font-semibold hover:bg-[#163A2D] transition cursor-pointer"
-                >
-                  <Share2 className="w-4 h-4" />
-                  <span>{t.shareWhatsapp}</span>
-                </button>
+              <div className="mt-6 flex items-center justify-end">
                 <button
                   onClick={() => setSelectedEntry(null)}
-                  className="px-4 py-2 rounded-full border border-[#D6CEC0] text-xs sm:text-sm font-medium text-[#44403C] cursor-pointer"
+                  className="px-5 py-2 rounded-full border border-[#D6CEC0] text-xs sm:text-sm font-medium text-[#44403C] hover:border-[#1F4E3D] cursor-pointer"
                 >
                   {t.premiumClose}
                 </button>
