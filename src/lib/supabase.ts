@@ -1,16 +1,19 @@
 import { createClient } from '@supabase/supabase-js';
 
-const supabaseUrl =
-  (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim() ||
-  'https://xtoamvvcswnpzvxoelgl.supabase.co';
+const envUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
+const supabaseUrl = envUrl.startsWith('https://')
+  ? envUrl
+  : 'https://xtoamvvcswnpzvxoelgl.supabase.co';
 
+const envKey = (
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+  ''
+).trim();
 const supabaseKey =
-  (
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    ''
-  ).trim() ||
-  'sb_publishable_rQXT-J1IYiEvMiJ5-WoFkA_obiCd4mY';
+  envKey.startsWith('sb_') || envKey.startsWith('eyJ')
+    ? envKey
+    : 'sb_publishable_rQXT-J1IYiEvMiJ5-WoFkA_obiCd4mY';
 
 export const supabase = createClient(supabaseUrl, supabaseKey);
 
